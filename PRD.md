@@ -97,7 +97,7 @@ We will execute the project sequentially, validating each step before moving to 
   - Check county/state name normalization needed to reliably join LCA worksites to `Geography.csv`.
 - [x] **Step 3: Design & Initialize Local SQLite Database**
   - Create the SQLite schema (`lca_cases`, `lca_worksites`, `oflc_geographies`, `oflc_wages`, `lca_evaluation`) and basic indexes for fast querying.
-- [ ] **Step 4: Build Data Ingestion & Normalization Pipeline**
+- [x] **Step 4: Build Data Ingestion & Normalization Pipeline**
   - Load OFLC geography and wage tables into SQLite.
   - Load and filter FY 2026 Certified H-1B LCAs, annualize wages, map worksites to OFLC `Area` codes, and report join/match coverage (flagging any unmatched counties or SOC codes).
 - [ ] **Step 5: Run +1 Shift Evaluation & Multi-Worksite Rollup**
