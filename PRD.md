@@ -88,14 +88,14 @@ Phase 1 is complete when we can run repeatable SQL queries against the local dat
 
 We will execute the project sequentially, validating each step before moving to the next:
 
-- [ ] **Step 1: Acquire & Inspect Raw FY 2026 Data**
+- [x] **Step 1: Acquire & Inspect Raw FY 2026 Data**
   - Identify and download the FY 2026 DOL LCA disclosure files and the matching OFLC Wage Data zip (`Geography.csv`, `ALC_Export.csv`).
   - Inspect exact file formats, column names, row counts, how multi-worksite data is structured (separate columns vs. separate worksite addendum file), and how non-OEWS filings are encoded.
-- [ ] **Step 2: Finalize Edge-Case & Mapping Rules**
+- [x] **Step 2: Finalize Edge-Case & Mapping Rules**
   - Confirm the exact rule for **Level IV** filings under the +1 shift.
   - Verify `WAGE_RATE_OF_PAY_TO` blank rates, wage unit values, and SOC code formatting (`XX-XXXX` vs. `XX-XXXX.XX`).
   - Check county/state name normalization needed to reliably join LCA worksites to `Geography.csv`.
-- [ ] **Step 3: Design & Initialize Local SQLite Database**
+- [x] **Step 3: Design & Initialize Local SQLite Database**
   - Create the SQLite schema (`lca_cases`, `lca_worksites`, `oflc_geographies`, `oflc_wages`, `lca_evaluation`) and basic indexes for fast querying.
 - [ ] **Step 4: Build Data Ingestion & Normalization Pipeline**
   - Load OFLC geography and wage tables into SQLite.
