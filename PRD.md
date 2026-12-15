@@ -100,10 +100,10 @@ We will execute the project sequentially, validating each step before moving to 
 - [x] **Step 4: Build Data Ingestion & Normalization Pipeline**
   - Load OFLC geography and wage tables into SQLite.
   - Load and filter FY 2026 Certified H-1B LCAs, annualize wages, map worksites to OFLC `Area` codes, and report join/match coverage (flagging any unmatched counties or SOC codes).
-- [ ] **Step 5: Run +1 Shift Evaluation & Multi-Worksite Rollup**
+- [x] **Step 5: Run +1 Shift Evaluation & Multi-Worksite Rollup**
   - Evaluate pass/fail at the worksite level using the +1 shift and `TO` (fallback `FROM`) wage.
   - Roll up worksite results to the case level with multi-worksite audit flags (`fails_primary_worksite`, `fails_any_worksite`, `fails_secondary_only`).
-- [ ] **Step 6: Validate Results & Generate Baseline Pass/Fail Report**
+- [x] **Step 6: Validate Results & Generate Baseline Pass/Fail Report**
   - Spot-check sample passing, failing, multi-worksite, and edge-case filings against raw DOL records.
   - Run the Phase 1 SQL queries to produce the baseline pass/fail percentages, non-OEWS exclusion %, and multi-worksite impact summary.
 - [ ] **Step 7 (Phase 2 — Future): Expand Dataset & Advanced Analysis**
