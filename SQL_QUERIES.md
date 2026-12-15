@@ -10,6 +10,7 @@ Run any of these queries against `data/lca_analysis.db` using `sqlite3`, DB Brow
 ---
 
 ## 1. Dataset Funnel (Evaluated vs. Excluded Non-OEWS vs. Unmatched)
+
 ```sql
 SELECT
     eval_status,
@@ -25,6 +26,7 @@ ORDER BY workers DESC;
 ---
 
 ## 2. Headline Pass / Fail Rate (Workers & Cases)
+
 Evaluated on the +1 wage-level shift using `COALESCE(WAGE_RATE_OF_PAY_TO, WAGE_RATE_OF_PAY_FROM)` and marking an LCA as failing if any listed worksite fails.
 
 ```sql
@@ -42,6 +44,7 @@ WHERE eval_status = 'evaluated';
 ---
 
 ## 3. Multi-Worksite Audit (Primary-Only vs. Any-Worksite-Fails)
+
 Measures how much the "any single worksite fails" rule adds compared to evaluating only the primary worksite.
 
 ```sql
@@ -59,6 +62,7 @@ WHERE eval_status = 'evaluated';
 ---
 
 ## 4. Pass / Fail Breakdown by Current Wage Level (`I`–`IV`)
+
 ```sql
 SELECT
     c.primary_pw_wage_level AS current_level,
@@ -81,6 +85,7 @@ ORDER BY CASE c.primary_pw_wage_level WHEN 'I' THEN 1 WHEN 'II' THEN 2 WHEN 'III
 ---
 
 ## 5. Extensions (`CONTINUED_EMPLOYMENT`) vs. Other Filing Types
+
 ```sql
 SELECT 'New Employment (7a)' AS filing_type,
        SUM(c.new_employment) AS eval_workers,
@@ -110,6 +115,7 @@ FROM lca_evaluation e JOIN lca_cases c ON c.case_number = e.case_number WHERE e.
 ---
 
 ## 6. Quarter-by-Quarter Validation (Isolating Q4 Exact Wage-Year Match)
+
 ```sql
 SELECT
     c.quarter,
@@ -127,6 +133,7 @@ ORDER BY c.quarter;
 ---
 
 ## 7. Required Base-Salary Increase (%) Buckets Among Failing Workers
+
 ```sql
 WITH case_raise AS (
     SELECT
@@ -165,6 +172,7 @@ ORDER BY raise_bucket;
 ---
 
 ## 8. Bonus: Top 15 SOC Occupations by Failing Workers
+
 ```sql
 SELECT
     c.soc_code,
@@ -182,4 +190,3 @@ GROUP BY c.soc_code
 ORDER BY fail_workers DESC
 LIMIT 15;
 ```
-

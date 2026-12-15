@@ -71,3 +71,4 @@ Source: `data/raw/lca_fy2026/LCA_Disclosure_Data_FY2026_Q{1..4}.xlsx`
   - **Cleaned match:** 29,162 rows (**3.50%**)
   - **Combined automatic match:** **99.71%**
   - **Remaining unmatched:** 2,425 rows (**0.29%**) across 205 unique pairs — predominantly legacy New England city/town names (e.g., `BOSTON CITY`, `CAMBRIDGE CITY`, `FAIRFIELD`, `NEW HAVEN CITY`, `HARTFORD CITY`), plus `SAIPAN` (CNMI) and `MIAMI-DADE (OLD DEF)`. A small explicit alias table in Step 4 will resolve the largest of these to push coverage above **99.85%**.
+
