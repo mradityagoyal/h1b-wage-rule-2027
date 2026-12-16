@@ -159,12 +159,12 @@ def make_chart(tot_all: int, fail_all: int, q_all: list[dict], tot_ext: int, fai
     ax.spines["right"].set_visible(False)
 
     ax.set_title(
-        "Median Total 3-Year Base-Salary Raise Needed to Pass 2029 Wage Floors (by Shortfall Quartile)",
-        fontsize=11.5, fontweight="bold", color=NAVY, pad=12,
+        "Median Total 3-Year Base-Salary Raise Needed to Clear 2029 Prevailing Wage Floors (by Shortfall Quartile)",
+        fontsize=11.3, fontweight="bold", color=NAVY, pad=12,
     )
     fig.suptitle(
-        f"Even With 3%/yr Raises, {fail_all/tot_all*100:.1f}% of Individual H-1B Workers ({fail_ext/tot_ext*100:.1f}% of Extensions) Fail in 2029",
-        fontsize=13, fontweight="bold", color="#0F172A", y=0.97,
+        f"{fail_all/tot_all*100:.1f}% of Individual H-1B Workers ({fail_ext/tot_ext*100:.1f}% of Extensions) Fail Projected 2029 Prevailing Wage Floors",
+        fontsize=12.6, fontweight="bold", color="#0F172A", y=0.97,
     )
     fig.text(
         0.5, 0.015,

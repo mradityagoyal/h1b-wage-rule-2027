@@ -100,7 +100,9 @@ def main() -> None:
         "pipeline/ingest_data.py",
         "pipeline/evaluate_wages.py",
         "pipeline/build_individuals_2029.py",
+        "analysis/generate_charts.py",
         "analysis/analyze_2029_quartiles.py",
+        "analysis/employer_occupation_analysis.py",
     ]:
         run_step(py, script)
 
