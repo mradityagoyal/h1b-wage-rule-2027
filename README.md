@@ -61,8 +61,31 @@ This analysis is deliberately structured as a **conservative lower bound**:
 3. **3-Year Wage Inflation & Merit Raise Assumption (2026 → 2029):** Applies **3%/yr** annual wage-floor inflation compounded 3 years (`× 1.092727`) to the 2027 floor, and evaluates 2029 pass/fail assuming every worker also receives a **3%/yr** annual merit raise (`+9.3%` over 3 years) — with a **5%/yr** (`+15.8%`) sensitivity check reported above.
 4. **Key Caveats:**
    - **Base salary only (`20 CFR § 655.731`):** RSUs and discretionary bonuses count as \$0 toward LCA prevailing wage compliance.
-   - **Private wage surveys excluded:** ~13.6% of FY 2026 H-1B workers use non-OEWS sources (private surveys like Radford/WTW or CBAs) and are excluded from the pass/fail denominator.
+   - **Private wage surveys excluded:** ~13.8% of FY 2026 H-1B worker positions (52,755 cases / 132,288 workers) use non-OEWS sources (private surveys like Radford/WTW or CBAs) and are excluded from the pass/fail denominator.
    - **EB-2/EB-3 proxy:** Public DOL LCA data does not include nationality or I-140 status; `CONTINUED_EMPLOYMENT` (pure extensions) serves as the public proxy for renewal exposure.
+
+---
+
+## Limitations, Sensitivity Checks & Counterarguments
+
+To stress-test the **63.05%** headline finding against the strongest critiques, we ran the following sensitivity checks on the `360,301` clean individual cohort:
+
+| Stress Test | Workers | Fail (`WAGE_TO`) | Fail (`WAGE_FROM`) |
+|---|---:|---:|---:|
+| **All Clean Individuals** | 360,301 | **63.05%** | **75.66%** |
+| **Pure Extensions (`CONTINUED_EMPLOYMENT`)** | 93,063 | **59.92%** | **73.19%** |
+| **Exact-Salary Filings Only** (no range; 71.7% of cohort) | 258,272 | **70.34%** | **70.34%** |
+| **Ranged-Salary Filings Only** (has `WAGE_TO`) | 102,029 | **44.62%** | **89.15%** |
+| **Levels I–III Only** (zero synthetic Level V extrapolation) | 282,514 | **67.03%** | **77.65%** |
+| **Q4 Only** (Jul–Sep 2026; exact same 2026–27 wage tables) | 75,674 | **61.23%** | **74.34%** |
+
+**Where this analysis is weakest (and what it cannot model):**
+1. **Static wages & employer behavioral responses:** Employers will not sit still. Large employers can shift from OEWS to qualifying private wage surveys (`20 CFR § 656.40(g)` — already **45.3%** of San Jose/South Bay H-1B filings), convert RSUs/bonuses into guaranteed base salary, re-level roles, or relocate positions to lower-wage metros.
+2. **Unobserved actual pay inside salary ranges:** For the 28.3% of individual LCAs that list a `WAGE_FROM`–`WAGE_TO` band, public data does not disclose where the worker sits inside the band. Evaluating at `WAGE_TO` produces a conservative lower bound (**63.05%** vs. **75.66%** at `WAGE_FROM`), and explains why wide-band filers (e.g., Apple: `2.2%` at `WAGE_TO` vs. `86.4%` at `WAGE_FROM`; NVIDIA: `5.6%` vs. `88.8%`; TCS: `24.4%` vs. `97.2%`) appear much lower in the `WAGE_TO` ranking than exact-salary filers.
+3. **Synthetic Level V extrapolation:** For current Level IV workers (21.6% of the cohort), the `+1` step uses a linear extrapolation (`Level4 + (Level4 - Level3)`, ~84th percentile rather than the final rule's 88th percentile). Excluding Level IV entirely — relying strictly on official DOL Level II–IV tables — yields an even higher **67.03%** failure rate (**63.73%** for pure extensions).
+4. **Cross-year wage-table drift (Q1–Q3):** FY 2026 Q1–Q3 LCAs were certified against 2025–26 wage tables and evaluated here against 2026–27 tables. Restricting strictly to **Q4** (July–September 2026, exact same wage-table year) still yields **61.23%** overall (**59.34%** for pure extensions).
+5. **LCAs are certified petitions, not live headcount:** A single worker can have multiple LCAs in a fiscal year (amendments, job changes), and not every certified LCA results in an approved petition or active employee. Public DOL data also lacks nationality and I-140 status.
+6. **Why 3%/yr raises do not reduce the 2027 failure rate:** When both the prevailing wage floor and base salary compound at 3%/yr, the two 3% factors cancel (`wage × 1.03³ < floor × 1.03³` ⇔ `wage < floor`). Standard 3% merit raises only keep pace with annual wage-floor inflation; they do not close the 2027 structural jump.
 
 ---
 
