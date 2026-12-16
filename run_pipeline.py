@@ -59,7 +59,7 @@ def download_missing_files() -> None:
             continue
         dest = DATA_DIR / fname
         print(f"  [Downloading] {fname} ...")
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(url)
         with urllib.request.urlopen(req) as resp, open(dest, "wb") as out:
             while True:
                 chunk = resp.read(1024 * 1024)
