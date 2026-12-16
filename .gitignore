@@ -1,6 +1,5 @@
 # Raw & processed data files (large DOL/OFLC downloads and local DBs)
-data/raw/
-data/processed/
+data/
 *.db
 *.sqlite
 *.sqlite3

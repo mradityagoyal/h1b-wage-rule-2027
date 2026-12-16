@@ -118,12 +118,23 @@ base AS (
     FROM lca_cases c
     JOIN single_metro_cases sm ON sm.case_number = c.case_number
     JOIN lca_worksites pw ON pw.case_number = c.case_number AND pw.is_primary = 1
+    JOIN oflc_wages ow ON ow.area_code = sm.area_code AND ow.soc_code = c.soc_code
     LEFT JOIN area_lookup al ON al.area_code = sm.area_code
     WHERE c.is_oews = 1
       AND c.total_worker_positions = 1
       AND c.full_time_position = 'Y'
       AND pw.floor_lookup_status = 'matched'
       AND pw.eval_wage_annual >= 10000
+      AND pw.eval_wage_annual <= 1000000
+      AND NOT (pw.wage_unit_of_pay = 'Hour' AND (pw.wage_from_raw > 1000 OR COALESCE(pw.wage_to_raw, 0) > 1000))
+      AND pw.current_pw_annual >= 0.65 * (
+          CASE pw.pw_wage_level
+              WHEN 'I'   THEN ow.level1_annual
+              WHEN 'II'  THEN ow.level2_annual
+              WHEN 'III' THEN ow.level3_annual
+              WHEN 'IV'  THEN ow.level4_annual
+          END
+      )
 )
 INSERT INTO lca_individuals_2029
 SELECT

@@ -168,7 +168,7 @@ def make_chart(tot_all: int, fail_all: int, q_all: list[dict], tot_ext: int, fai
     )
     fig.text(
         0.5, 0.015,
-        "Source: DOL FY 2026 Certified H-1B LCAs (363,959 single-worker, full-time, OEWS, single-metro cases) & OFLC 2026–27 Wage Tables.\n"
+        f"Source: DOL FY 2026 Certified H-1B LCAs ({tot_all:,} single-worker, full-time, OEWS, single-metro cases) & OFLC 2026–27 Wage Tables.\n"
         "Model: +1 wage-level shift + 3%/yr inflation compounded 3 years (2026→2029); ranged LCAs evaluated conservatively at WAGE_TO.",
         ha="center", fontsize=8.3, color="#475569", style="italic",
     )
@@ -187,8 +187,8 @@ def main() -> None:
         tot_ext, fail_ext, q_ext = get_quartile_stats(conn, "is_pure_extension = 1")
 
         for title, tot, fail, qs in [
-            ("ALL INDIVIDUAL H-1B WORKERS (363,959 total)", tot_all, fail_all, q_all),
-            ("PURE H-1B EXTENSIONS ONLY (94,274 total)", tot_ext, fail_ext, q_ext),
+            (f"ALL INDIVIDUAL H-1B WORKERS ({tot_all:,} total)", tot_all, fail_all, q_all),
+            (f"PURE H-1B EXTENSIONS ONLY ({tot_ext:,} total)", tot_ext, fail_ext, q_ext),
         ]:
             print("=" * 108)
             print(f"{title} — FAILING IN 2029 EVEN WITH 3%/YR MERIT RAISES: {fail:,} / {tot:,} ({fail/tot*100:.2f}%)")

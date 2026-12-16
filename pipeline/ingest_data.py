@@ -5,17 +5,65 @@ from __future__ import annotations
 import csv
 import re
 import sqlite3
+import sys
 import time
+import zipfile
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
 from python_calamine import CalamineWorkbook
 
+# Allow running directly as `python pipeline/ingest_data.py` from repo root
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from init_db import DB_PATH, init_db
 
-RAW_LCA_DIR = Path("data/raw/lca_fy2026")
-RAW_WAGE_DIR = Path("data/raw/oflc_wages_2026_27")
+DATA_DIR = Path("data")
+
+
+def find_lca_files() -> list[Path]:
+    files = sorted(DATA_DIR.rglob("LCA_Disclosure_Data_FY2026_Q*.xlsx"))
+    if not files:
+        raise FileNotFoundError(
+            "Could not find LCA_Disclosure_Data_FY2026_Q1..Q4.xlsx anywhere under data/. "
+            "See README.md for download links."
+        )
+    return files
+
+
+def find_worksites_file() -> Path:
+    matches = sorted(DATA_DIR.rglob("LCA_Worksites_FY2026_Q4.xlsx"))
+    if not matches:
+        raise FileNotFoundError(
+            "Could not find LCA_Worksites_FY2026_Q4.xlsx anywhere under data/. "
+            "See README.md for download links."
+        )
+    return matches[0]
+
+
+def ensure_oflc_csvs() -> tuple[Path, Path]:
+    """Locate Geography.csv and ALC_Export.csv under data/, auto-unzipping OFLC_Wages_2026-27.zip if needed."""
+    geo = next(DATA_DIR.rglob("Geography.csv"), None)
+    alc = next(DATA_DIR.rglob("ALC_Export.csv"), None)
+    if geo and alc:
+        return geo, alc
+
+    zips = sorted(DATA_DIR.rglob("OFLC_Wages_2026-27.zip"))
+    if not zips:
+        raise FileNotFoundError(
+            "Could not find Geography.csv / ALC_Export.csv or OFLC_Wages_2026-27.zip under data/. "
+            "See README.md for download links."
+        )
+    extract_dir = zips[0].parent / "oflc_wages_extracted"
+    extract_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Extracting {zips[0]} -> {extract_dir} ...")
+    with zipfile.ZipFile(zips[0], "r") as zf:
+        zf.extractall(extract_dir)
+    geo = next(extract_dir.rglob("Geography.csv"), None)
+    alc = next(extract_dir.rglob("ALC_Export.csv"), None)
+    if not (geo and alc):
+        raise FileNotFoundError("Geography.csv or ALC_Export.csv missing inside OFLC_Wages_2026-27.zip")
+    return geo, alc
 
 OEWS_LEVELS = {"I", "II", "III", "IV"}
 
@@ -138,12 +186,14 @@ def annualize_wage(amount: float | None, unit: str) -> float | None:
     return round(amount * mult, 2)
 
 
-def load_geographies(conn: sqlite3.Connection) -> tuple[dict[tuple[str, str], str], dict[tuple[str, str], str]]:
+def load_geographies(
+    conn: sqlite3.Connection, geo_path: Path
+) -> tuple[dict[tuple[str, str], str], dict[tuple[str, str], str]]:
     geo_exact: dict[tuple[str, str], str] = {}
     geo_clean: dict[tuple[str, str], str] = {}
     rows_to_insert = []
 
-    with open(RAW_WAGE_DIR / "Geography.csv", "r", encoding="utf-8-sig", newline="") as f:
+    with open(geo_path, "r", encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             area = row["Area"].strip()
             area_name = row["AreaName"].strip()
@@ -170,9 +220,9 @@ def load_geographies(conn: sqlite3.Connection) -> tuple[dict[tuple[str, str], st
     return geo_exact, geo_clean
 
 
-def load_oflc_wages(conn: sqlite3.Connection) -> None:
+def load_oflc_wages(conn: sqlite3.Connection, alc_path: Path) -> None:
     rows_to_insert = []
-    with open(RAW_WAGE_DIR / "ALC_Export.csv", "r", encoding="utf-8-sig", newline="") as f:
+    with open(alc_path, "r", encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
             area = row["Area"].strip()
             soc = row["SocCode"].strip()
@@ -212,8 +262,7 @@ def load_oflc_wages(conn: sqlite3.Connection) -> None:
     print(f"Loaded oflc_wages:       {len(rows_to_insert):,} rows")
 
 
-def load_lca_cases(conn: sqlite3.Connection) -> set[str]:
-    lca_files = sorted(RAW_LCA_DIR.glob("LCA_Disclosure_Data_FY2026_Q*.xlsx"))
+def load_lca_cases(conn: sqlite3.Connection, lca_files: list[Path]) -> set[str]:
     loaded_cases: set[str] = set()
     batch: list[tuple] = []
     batch_size = 20_000
@@ -335,11 +384,11 @@ def resolve_area(
 
 def load_lca_worksites(
     conn: sqlite3.Connection,
+    ws_path: Path,
     valid_cases: set[str],
     geo_exact: dict[tuple[str, str], str],
     geo_clean: dict[tuple[str, str], str],
 ) -> None:
-    ws_path = RAW_LCA_DIR / "LCA_Worksites_FY2026_Q4.xlsx"
     wb = CalamineWorkbook.from_path(str(ws_path))
     rows_iter = iter(wb.get_sheet_by_name(wb.sheet_names[0]).to_python())
     header = [norm_str(c) for c in next(rows_iter)]
@@ -438,6 +487,10 @@ def load_lca_worksites(
 
 def main() -> None:
     t0 = time.time()
+    geo_path, alc_path = ensure_oflc_csvs()
+    lca_files = find_lca_files()
+    ws_path = find_worksites_file()
+
     init_db(DB_PATH)
 
     conn = sqlite3.connect(DB_PATH)
@@ -447,10 +500,10 @@ def main() -> None:
         conn.execute("PRAGMA temp_store = MEMORY;")
 
         with conn:
-            geo_exact, geo_clean = load_geographies(conn)
-            load_oflc_wages(conn)
-            valid_cases = load_lca_cases(conn)
-            load_lca_worksites(conn, valid_cases, geo_exact, geo_clean)
+            geo_exact, geo_clean = load_geographies(conn, geo_path)
+            load_oflc_wages(conn, alc_path)
+            valid_cases = load_lca_cases(conn, lca_files)
+            load_lca_worksites(conn, ws_path, valid_cases, geo_exact, geo_clean)
     finally:
         conn.close()
 
