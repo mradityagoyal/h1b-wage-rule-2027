@@ -190,3 +190,61 @@ GROUP BY c.soc_code
 ORDER BY fail_workers DESC
 LIMIT 15;
 ```
+
+---
+
+## 9. Clean Individual H-1B Cohort (`lca_individuals_2029`): 2027 & 2029 Pass / Fail by Filing Type
+Single-worker, full-time, OEWS-leveled, single-metro-Area FY 2026 Certified H-1B workers (`n = 363,959`), with 3%/yr DOL wage inflation compounded over 3 years (`+9.27%`) and conservative `WAGE_TO` evaluation.
+
+```sql
+SELECT
+    filing_type,
+    COUNT(*) AS workers,
+    ROUND(SUM(fails_2027) * 100.0 / COUNT(*), 2) AS fail_2027_pct,
+    ROUND(SUM(fails_2029_flat) * 100.0 / COUNT(*), 2) AS fail_2029_flat_pct,
+    ROUND(SUM(fails_2029_with_3pct_merit) * 100.0 / COUNT(*), 2) AS fail_2029_3pct_merit_pct,
+    ROUND(SUM(fails_2029_with_5pct_merit) * 100.0 / COUNT(*), 2) AS fail_2029_5pct_merit_pct
+FROM lca_individuals_2029
+GROUP BY filing_type
+ORDER BY workers DESC;
+```
+
+---
+
+## 10. 2029 Failing Workers Broken into 4 Shortfall Quartiles (Assuming 3%/yr Merit Raises)
+Replace `WHERE fails_2029_with_3pct_merit = 1` with `WHERE is_pure_extension = 1 AND fails_2029_with_3pct_merit = 1` to isolate pure H-1B extensions.
+
+```sql
+WITH ranked AS (
+    SELECT
+        total_raise_pct_2029,
+        annual_cagr_pct_2029,
+        ROUND(floor_2029_annual - (eval_base_wage_2026 * 1.092727), 2) AS gap_after_3pct_merit,
+        NTILE(4) OVER (ORDER BY total_raise_pct_2029) AS quartile
+    FROM lca_individuals_2029
+    WHERE fails_2029_with_3pct_merit = 1
+),
+numbered AS (
+    SELECT
+        quartile,
+        total_raise_pct_2029,
+        annual_cagr_pct_2029,
+        gap_after_3pct_merit,
+        ROW_NUMBER() OVER (PARTITION BY quartile ORDER BY total_raise_pct_2029) AS rn,
+        COUNT(*) OVER (PARTITION BY quartile) AS cnt
+    FROM ranked
+)
+SELECT
+    r.quartile,
+    COUNT(*) AS workers,
+    ROUND(MIN(r.total_raise_pct_2029), 1) AS min_3yr_raise_pct,
+    ROUND(MAX(r.total_raise_pct_2029), 1) AS max_3yr_raise_pct,
+    MAX(CASE WHEN n.rn = (n.cnt + 1) / 2 THEN n.total_raise_pct_2029 END) AS median_3yr_raise_pct,
+    MAX(CASE WHEN n.rn = (n.cnt + 1) / 2 THEN n.annual_cagr_pct_2029 END) AS median_annual_cagr_pct,
+    ROUND(MAX(CASE WHEN n.rn = (n.cnt + 1) / 2 THEN n.gap_after_3pct_merit END), 0) AS median_2029_dollar_gap
+FROM ranked r
+JOIN numbered n ON n.quartile = r.quartile
+               AND n.total_raise_pct_2029 = r.total_raise_pct_2029
+GROUP BY r.quartile
+ORDER BY r.quartile;
+```
