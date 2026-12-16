@@ -112,7 +112,7 @@ def make_chart(tot_all: int, fail_all: int, q_all: list[dict], tot_ext: int, fai
     CHART_DIR.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.family": "DejaVu Sans", "axes.edgecolor": "#CBD5E1"})
 
-    fig, ax = plt.subplots(figsize=(10.5, 6.2))
+    fig, ax = plt.subplots(figsize=(11.2, 6.5))
     fig.patch.set_facecolor("white")
 
     q_labels = [
@@ -159,16 +159,20 @@ def make_chart(tot_all: int, fail_all: int, q_all: list[dict], tot_ext: int, fai
     ax.spines["right"].set_visible(False)
 
     ax.set_title(
-        f"Even With 3%/yr Raises, {fail_all/tot_all*100:.1f}% of Individual H-1B Workers ({fail_ext/tot_ext*100:.1f}% of Extensions) Fail in 2029\n"
-        "Median Total 3-Year Base-Salary Raise Needed to Pass 2029 Prevailing Wage Floors (by Shortfall Quartile)",
-        fontsize=12.2, fontweight="bold", color="#0F172A", pad=16, loc="left",
+        "Median Total 3-Year Base-Salary Raise Needed to Pass 2029 Wage Floors (by Shortfall Quartile)",
+        fontsize=11.5, fontweight="bold", color=NAVY, pad=12,
+    )
+    fig.suptitle(
+        f"Even With 3%/yr Raises, {fail_all/tot_all*100:.1f}% of Individual H-1B Workers ({fail_ext/tot_ext*100:.1f}% of Extensions) Fail in 2029",
+        fontsize=13, fontweight="bold", color="#0F172A", y=0.97,
     )
     fig.text(
-        0.5, 0.014,
-        "Source: DOL FY 2026 Certified H-1B LCAs (363,959 single-worker, full-time, OEWS, single-metro cases) & OFLC 2026–27 Wage Tables | +1 level shift + 3%/yr inflation (2026→2029); ranged LCAs at WAGE_TO.",
+        0.5, 0.015,
+        "Source: DOL FY 2026 Certified H-1B LCAs (363,959 single-worker, full-time, OEWS, single-metro cases) & OFLC 2026–27 Wage Tables.\n"
+        "Model: +1 wage-level shift + 3%/yr inflation compounded 3 years (2026→2029); ranged LCAs evaluated conservatively at WAGE_TO.",
         ha="center", fontsize=8.3, color="#475569", style="italic",
     )
-    plt.tight_layout(rect=[0, 0.04, 1, 0.98])
+    plt.tight_layout(rect=[0, 0.06, 1, 0.93])
     out_path = CHART_DIR / "03_2029_quartiles_3pct_merit.png"
     fig.savefig(out_path, dpi=220)
     plt.close(fig)
