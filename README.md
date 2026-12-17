@@ -2,6 +2,12 @@
 
 A reproducible SQLite data pipeline and validation repository measuring how many **FY 2024–FY 2026 Certified H-1B Labor Condition Applications (LCAs)** and **FY 2024 Certified PERM green-card applications** fail under the U.S. Department of Labor's **February 9, 2027** prevailing wage overhaul (`91 FR 82032`, RIN `1205-AC30`).
 
+> [!IMPORTANT]
+> **Key Definitions Used Throughout This Analysis**
+> - **What "Fail" Means:** A filing **fails** when the worker's projected guaranteed base salary falls below the new DOL prevailing wage floor for their occupation, wage level, and metro area. Because DOL will not certify an H-1B **Labor Condition Application (LCA)** below the prevailing wage (`20 CFR § 655.731`), **the worker cannot obtain an H-1B extension, renewal, amendment, or employer transfer** unless the employer grants a large base-salary raise to clear the floor (or qualifies under an approved private wage survey).
+> - **What `WAGE_FROM` vs. `WAGE_TO` Means:** On an LCA, employers must report `WAGE_FROM` (the minimum guaranteed base pay) and may optionally report `WAGE_TO` (the top of a salary band; populated on ~28% of individual filings). Our headline numbers conservatively evaluate ranged filings at **`WAGE_TO`** (assuming the worker earns the very top of their band), while **`WAGE_FROM`** shows the lower-pay bound. For the ~72% of filings with no range (`WAGE_TO` blank), both equal the worker's exact base salary.
+> - **Base Salary Only:** Under `20 CFR § 655.731`, RSUs, stock options, and discretionary bonuses count as **\$0** toward LCA prevailing wage compliance.
+
 ---
 
 ## Most Imminent Impact: The 2027 Renewal Cliff & 2027–2029 Waves
@@ -85,7 +91,9 @@ Evaluating **68,115** clean OEWS-leveled FY 2024 Certified/Certified-Expired PER
 
 **Where this analysis is weakest (and what it cannot model):**
 
-1. **Static wages & employer behavioral responses:** Employers will not sit still. Large employers can shift from OEWS to qualifying private wage surveys (`20 CFR § 656.40(g)` — already **45.3%** of San Jose/South Bay H-1B filings), convert RSUs/bonuses into guaranteed base salary, re-level roles, or relocate positions to lower-wage metros.
+1. **Static wages & employer behavioral responses (and why common workarounds carry serious risks):** Employers will not sit still — large firms can adopt qualifying private wage surveys (`20 CFR § 656.40(g)` — already **45.3%** of San Jose/South Bay H-1B filings) or shift compensation from RSUs/bonuses into guaranteed base salary. However, two frequently suggested workarounds are largely **not feasible in practice**:
+   - **Downgrading the wage level (e.g., Level III → Level II):** Wage levels are tied to objective job requirements (degree, years of experience, autonomy, and duties). Artificially lowering a senior worker's wage level on an extension without genuinely reducing their role contradicts prior H-1B/PERM records, triggers USCIS RFEs/denials, and can jeopardize pending green-card filings.
+   - **Changing the worksite to a lower-wage metro:** Prevailing wages are legally tied to the worker's **actual physical worksite** (including a remote worker's home address). Listing a lower-cost metro while the employee stays in a high-cost metro is a serious LCA violation — exposing the **employer** to DOL back-wage liability, civil fines, and H-1B program debarment, and exposing the **employee** to status revocation, extension/green-card denials, and misrepresentation findings. Even a genuine relocation requires uprooting families, schools, and H-4 EAD spousal employment.
 2. **Unobserved actual pay inside salary ranges:** For the ~28% of individual LCAs that list a `WAGE_FROM`–`WAGE_TO` band, public data does not disclose where the worker sits inside the band. Across all 3 years, evaluating at `WAGE_TO` yields **60.05%** vs. **74.24%** at `WAGE_FROM` (with exact-salary filings alone at **68.29%**).
 3. **Synthetic Level V extrapolation:** For current Level IV workers, the `+1` step uses a linear extrapolation (`Level4 + (Level4 - Level3)`, ~84th percentile rather than the final rule's 88th percentile). Excluding Level IV entirely — relying strictly on official DOL Level II–IV tables — yields an even higher **63.7%** failure rate across FY 2024–2026.
 4. **Base salary only (`20 CFR § 655.731`):** RSUs and discretionary bonuses count as \$0 toward LCA prevailing wage compliance.
