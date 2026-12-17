@@ -1,5 +1,7 @@
 # Raw & processed data files (large DOL/OFLC downloads and local DBs)
 data/
+data_bak/
+charts_bak/
 *.db
 *.sqlite
 *.sqlite3
