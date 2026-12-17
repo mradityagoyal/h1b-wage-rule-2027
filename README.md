@@ -25,6 +25,24 @@ From **492,941** Certified FY 2026 H-1B LCAs, we isolate **360,301** clean indiv
 
 ---
 
+## Multi-Year Renewal Waves: FY 2024 → 2027, FY 2025 → 2028, and FY 2026 → 2029
+
+Extending the exact same clean-cohort methodology across **three full DOL fiscal years** (**1,045,586** clean individual H-1B filings expiring on or after February 9, 2027) shows the shortfall is not a one-year artifact — it hits all three consecutive renewal waves:
+
+![Multi-Year H-1B Renewal Wave Comparison](charts/06_multi_year_renewal_comparison.png)
+
+| Renewal Wave | Clean Individuals | All (`+3%/yr`, `WAGE_TO`) | All (`+5%/yr`, `WAGE_TO`) | Pure Extensions (`+3%/yr`) | Exact-Salary Only (`+3%/yr`) | All (`+3%/yr`, `WAGE_FROM`) |
+|---|---:|---:|---:|---:|---:|---:|
+| **FY 2024 → 2027** (`end_date >= 2027-02-09`) | 298,368 | **58.76%** | 48.31% | **50.44%** (`n=82,885`) | **67.31%** | **73.54%** |
+| **FY 2025 → 2028** (`end_date >= 2027-02-09`) | 386,917 | **58.27%** | 46.78% | **51.67%** (`n=103,076`) | **67.01%** | **73.41%** |
+| **FY 2026 → 2029** (All clean filings) | 360,301 | **63.05%** | 52.41% | **59.92%** (`n=93,063`) | **70.34%** | **75.67%** |
+
+- **FY 2024 → 2027 requires zero future inflation projection:** 2024 base salaries are compounded `+3%/yr` for 3 years (`× 1.0927`) and compared directly against the **official 2026–27 OFLC wage tables** (`+1` level shift). Even among the **178,687** FY 2024 workers expiring after **August 9, 2027** (who legally cannot beat the Feb 9 deadline via the 6-month early-filing window), **61.59%** fail at `WAGE_TO` (**76.01%** at `WAGE_FROM`).
+- **FY 2025 → 2028:** Compounds 2025 base salaries `+3%/yr` for 3 years against the 2026–27 wage tables plus 1 year of 3% wage-floor inflation (`58.27%` fail; even against *uninflated* 2026–27 tables, `52.59%` fail, and `61.27%` of exact-salary filings fail).
+- **FY 2025 Q4 data-quality fix:** DOL's `LCA_Worksites_FY2025_Q4.xlsx` omits `WORKSITE_COUNTY` on 137,609 Q4 rows while preserving 5-digit ZIP codes; [ingest_fy.py](pipeline/ingest_fy.py) deterministically backfills missing areas via `(state, zip5)` from matched Q1–Q3 worksites, reducing unmatched FY 2025 worksites from 18.43% to **0.45%**.
+
+---
+
 ## Failure Rates by Employer & Occupation (FY 2026 Individual Cohort)
 
 ### Employers (`n >= 500` individual filings; 46 qualifying employers)
@@ -94,10 +112,18 @@ To stress-test the **63.05%** headline finding against the strongest critiques, 
 Raw DOL `.xlsx` files (~425 MB) and the generated SQLite database (~328 MB) are excluded from Git. You can recreate the exact database locally in ~3 minutes.
 
 ### Option A: One-Command Automatic Download + Build
-Requires Python 3.10+. This downloads the 6 official DOL files into `data/`, sets up `.venv`, installs dependencies, builds `data/lca_analysis.db`, regenerates all 5 charts in `charts/`, and prints the summary reports:
+Requires Python 3.10+. Use `--year` to run a single fiscal year (`2024`, `2025`, or `2026`, default `2026`) or `all` three years together. Adding `--download` fetches the required official DOL files into `data/`, sets up `.venv`, installs dependencies, builds `data/lca_analysis.db`, regenerates charts, and prints the summary reports:
 
 ```bash
+# Default: FY 2026 -> 2029 only (~425 MB download)
 python run_pipeline.py --download
+
+# Single historical fiscal year (clean separate tables: lca_cases_fy2024 / lca_cases_fy2025)
+python run_pipeline.py --year 2024 --download
+python run_pipeline.py --year 2025 --download
+
+# All three fiscal years (FY 2024, FY 2025, FY 2026) + multi-year comparison chart
+python run_pipeline.py --year all --download
 ```
 
 ### Option B: Download the 6 Official DOL Files Yourself, Then Run
@@ -130,8 +156,9 @@ python run_pipeline.py
 Once `data/lca_analysis.db` is built:
 - **Run SQL directly:** Open `data/lca_analysis.db` in `sqlite3`, DB Browser for SQLite, or DBeaver and run any of the ready-to-use queries in **[SQL_QUERIES.md](SQL_QUERIES.md)**.
 - **Run additional Python reports:**
-  - `python analysis/analyze_2029_quartiles.py` — 2029 4-quartile breakdown & chart (`03`)
+  - `python analysis/analyze_2029_quartiles.py` — FY 2026 → 2029 4-quartile breakdown & chart (`03`)
   - `python analysis/employer_occupation_analysis.py` — Highest & lowest failure-rate employers and occupations (`04`, `05`)
+  - `python analysis/analyze_multi_year.py` — Multi-year renewal wave comparison across FY 2024, FY 2025, and FY 2026 (`06`)
   - `python analysis/generate_charts.py` — Full-cohort raise distribution & stress-test charts (`01`, `02`)
   - `python analysis/metro_analysis.py` — Metro-area failure rates (NYC, Bay Area, DFW, Austin, DC, Philadelphia)
   - `python analysis/baseline_report.py` — Full FY 2026 all-worker baseline & multi-worksite audit
@@ -142,17 +169,20 @@ Once `data/lca_analysis.db` is built:
 
 ```text
 ├── README.md                  # Overview, download links, and reproduction instructions
-├── run_pipeline.py            # Single-command setup, ingestion, evaluation, and charting runner
+├── run_pipeline.py            # Single-command runner (--year 2024|2025|2026|all, --download)
 ├── SQL_QUERIES.md             # Copy-pasteable SQL queries to verify every claim
 ├── requirements.txt           # Minimal Python dependencies (python-calamine, matplotlib)
-├── charts/                    # Publication-ready PNG charts (01–05)
+├── charts/                    # Publication-ready PNG charts (01–06)
 ├── pipeline/                  # Core SQLite database build scripts
 │   ├── init_db.py
-│   ├── ingest_data.py
-│   ├── evaluate_wages.py
-│   └── build_individuals_2029.py
+│   ├── ingest_data.py         # FY 2026 + OFLC wage tables ingestion
+│   ├── evaluate_wages.py      # FY 2026 worksite floor evaluation
+│   ├── build_individuals_2029.py
+│   ├── ingest_fy.py           # Clean FY 2024 / FY 2025 ingestion (--year 2024|2025)
+│   └── build_individuals_fy.py # FY 2024 -> 2027 & FY 2025 -> 2028 renewal evaluation
 ├── analysis/                  # Reporting and charting scripts
 │   ├── analyze_2029_quartiles.py
+│   ├── analyze_multi_year.py
 │   ├── employer_occupation_analysis.py
 │   ├── baseline_report.py
 │   ├── metro_analysis.py

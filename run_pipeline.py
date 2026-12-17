@@ -1,8 +1,11 @@
-"""Single-command runner: sets up .venv, optionally downloads DOL files, builds SQLite DB, and runs 2029 analysis.
+"""Single-command runner: sets up .venv, optionally downloads DOL files, builds SQLite DB, and runs analysis.
 
 Usage:
-    python run_pipeline.py              # Uses files already placed anywhere under data/
-    python run_pipeline.py --download   # Downloads the 6 official DOL files into data/ first
+    python run_pipeline.py                          # Build FY 2026 -> 2029 (default) using local files in data/
+    python run_pipeline.py --download               # Download FY 2026 + OFLC wages and run FY 2026 pipeline
+    python run_pipeline.py --year 2024 --download   # Download & run FY 2024 -> 2027 renewal pipeline
+    python run_pipeline.py --year 2025 --download   # Download & run FY 2025 -> 2028 renewal pipeline
+    python run_pipeline.py --year all --download    # Download & run FY 2024, FY 2025, and FY 2026 pipelines
 """
 
 from __future__ import annotations
@@ -18,14 +21,33 @@ ROOT = Path(__file__).resolve().parent
 DATA_DIR = ROOT / "data"
 VENV_DIR = ROOT / ".venv"
 
-DOL_FILES: list[tuple[str, str]] = [
-    ("LCA_Disclosure_Data_FY2026_Q1.xlsx", "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q1.xlsx"),
-    ("LCA_Disclosure_Data_FY2026_Q2.xlsx", "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q2.xlsx"),
-    ("LCA_Disclosure_Data_FY2026_Q3.xlsx", "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q3.xlsx"),
-    ("LCA_Disclosure_Data_FY2026_Q4.xlsx", "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q4.xlsx"),
-    ("LCA_Worksites_FY2026_Q4.xlsx", "https://www.dol.gov/media/LCA_Worksites_FY2026_Q4.xlsx"),
-    ("OFLC_Wages_2026-27.zip", "https://flag.dol.gov/sites/default/files/wages/OFLC_Wages_2026-27.zip"),
-]
+OFLC_FILE: tuple[str, str, str] = (
+    "",
+    "OFLC_Wages_2026-27.zip",
+    "https://flag.dol.gov/sites/default/files/wages/OFLC_Wages_2026-27.zip",
+)
+
+# Maps fiscal year -> list of (subdir_under_data, filename, url)
+FY_FILES: dict[int, list[tuple[str, str, str]]] = {
+    2024: [
+        ("fy2024", f"LCA_Disclosure_Data_FY2024_Q{q}.xlsx", f"https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2024_Q{q}.xlsx")
+        for q in (1, 2, 3, 4)
+    ] + [
+        ("fy2024", "LCA_Worksites_FY2024_Q4.xlsx", "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Worksites_FY2024_Q4.xlsx"),
+    ],
+    2025: [
+        ("fy2025", f"LCA_Disclosure_Data_FY2025_Q{q}.xlsx", f"https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2025_Q{q}.xlsx")
+        for q in (1, 2, 3, 4)
+    ] + [
+        ("fy2025", "LCA_Worksites_FY2025_Q4.xlsx", "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Worksites_FY2025_Q4.xlsx"),
+    ],
+    2026: [
+        ("", f"LCA_Disclosure_Data_FY2026_Q{q}.xlsx", f"https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q{q}.xlsx")
+        for q in (1, 2, 3, 4)
+    ] + [
+        ("", "LCA_Worksites_FY2026_Q4.xlsx", "https://www.dol.gov/media/LCA_Worksites_FY2026_Q4.xlsx"),
+    ],
+}
 
 
 def venv_python() -> Path:
@@ -51,60 +73,100 @@ def find_existing(filename: str) -> Path | None:
     return next(DATA_DIR.rglob(filename), None)
 
 
-def download_missing_files() -> None:
+def required_files_for_years(years: list[int]) -> list[tuple[str, str, str]]:
+    files: list[tuple[str, str, str]] = [OFLC_FILE]
+    for y in years:
+        files.extend(FY_FILES[y])
+    return files
+
+
+def download_missing_files(years: list[int]) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    for fname, url in DOL_FILES:
+    for subdir, fname, url in required_files_for_years(years):
         if find_existing(fname):
             print(f"  [OK] {fname} already present")
             continue
-        dest = DATA_DIR / fname
+        target_dir = DATA_DIR / subdir if subdir else DATA_DIR
+        target_dir.mkdir(parents=True, exist_ok=True)
+        dest = target_dir / fname
+        tmp = target_dir / f"{fname}.part"
         print(f"  [Downloading] {fname} ...")
         req = urllib.request.Request(url)
-        with urllib.request.urlopen(req) as resp, open(dest, "wb") as out:
+        with urllib.request.urlopen(req) as resp, open(tmp, "wb") as out:
             while True:
                 chunk = resp.read(1024 * 1024)
                 if not chunk:
                     break
                 out.write(chunk)
+        tmp.replace(dest)
         print(f"  [Saved] {dest} ({dest.stat().st_size / (1024 * 1024):.1f} MB)")
 
 
-def verify_raw_files() -> None:
+def verify_raw_files(years: list[int]) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    missing = [(fname, url) for fname, url in DOL_FILES if not find_existing(fname)]
+    missing = [(subdir, fname, url) for subdir, fname, url in required_files_for_years(years) if not find_existing(fname)]
     if missing:
         print("\nMissing required DOL data files under data/:")
-        for fname, url in missing:
+        for subdir, fname, url in missing:
+            rel = f"data/{subdir}/{fname}" if subdir else f"data/{fname}"
             print(f"  - {fname}")
-            print(f"    curl -L -o data/{fname} \"{url}\"")
-        print("\nDownload these files into data/ (or re-run with: python run_pipeline.py --download)")
+            print(f"    curl -L -o {rel} \"{url}\"")
+        yr_arg = "all" if len(years) > 1 else str(years[0])
+        print(f"\nDownload these files into data/ (or re-run with: python run_pipeline.py --year {yr_arg} --download)")
         sys.exit(1)
 
 
-def run_step(py: Path, script: str) -> None:
-    print(f"\n{'=' * 80}\nRunning {script} ...\n{'=' * 80}")
-    subprocess.run([str(py), "-u", str(ROOT / script)], cwd=str(ROOT), check=True)
+def run_step(py: Path, script: str, extra_args: list[str] | None = None) -> None:
+    cmd = [str(py), "-u", str(ROOT / script)] + (extra_args or [])
+    display = f"{script} {' '.join(extra_args)}" if extra_args else script
+    print(f"\n{'=' * 80}\nRunning {display} ...\n{'=' * 80}")
+    subprocess.run(cmd, cwd=str(ROOT), check=True)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build the FY 2026 H-1B LCA SQLite database and run 2029 analysis.")
-    parser.add_argument("--download", action="store_true", help="Download official DOL FY 2026 files into data/ first.")
+    parser = argparse.ArgumentParser(
+        description="Build the H-1B LCA SQLite database and run prevailing wage impact analyses."
+    )
+    parser.add_argument(
+        "--year",
+        choices=["2024", "2025", "2026", "all"],
+        default="2026",
+        help="Fiscal year pipeline to run (2024, 2025, 2026, or all). Default: 2026.",
+    )
+    parser.add_argument(
+        "--download",
+        action="store_true",
+        help="Download official DOL files for the selected year(s) into data/ first.",
+    )
     args = parser.parse_args()
 
+    # Order 2026 first when running all so init_db() initializes base tables cleanly
+    years = [2026, 2024, 2025] if args.year == "all" else [int(args.year)]
+
     if args.download:
-        download_missing_files()
-    verify_raw_files()
+        download_missing_files(years)
+    verify_raw_files(years)
 
     py = ensure_venv()
-    for script in [
-        "pipeline/ingest_data.py",
-        "pipeline/evaluate_wages.py",
-        "pipeline/build_individuals_2029.py",
-        "analysis/generate_charts.py",
-        "analysis/analyze_2029_quartiles.py",
-        "analysis/employer_occupation_analysis.py",
-    ]:
-        run_step(py, script)
+
+    if 2026 in years:
+        for script in [
+            "pipeline/ingest_data.py",
+            "pipeline/evaluate_wages.py",
+            "pipeline/build_individuals_2029.py",
+            "analysis/generate_charts.py",
+            "analysis/analyze_2029_quartiles.py",
+            "analysis/employer_occupation_analysis.py",
+        ]:
+            run_step(py, script)
+
+    for fy in (2024, 2025):
+        if fy in years:
+            run_step(py, "pipeline/ingest_fy.py", ["--year", str(fy)])
+            run_step(py, "pipeline/build_individuals_fy.py", ["--year", str(fy)])
+
+    if 2024 in years or 2025 in years:
+        run_step(py, "analysis/analyze_multi_year.py")
 
     print("\n" + "=" * 80)
     print("DONE! Local SQLite database built at: data/lca_analysis.db")
