@@ -126,7 +126,7 @@ def make_comparison_chart(summaries: list[dict]) -> None:
         ha="center", fontsize=8.1, color="#475569", style="italic",
     )
     plt.tight_layout(rect=[0, 0.06, 1, 0.93])
-    out_path = CHART_DIR / "06_multi_year_renewal_comparison.png"
+    out_path = CHART_DIR / "01_multi_year_renewal_waves.png"
     fig.savefig(out_path, dpi=220)
     plt.close(fig)
     print(f"\nSaved chart: {out_path}")

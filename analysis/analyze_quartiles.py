@@ -1,9 +1,10 @@
-"""Analyze H-1B renewal shortfall quartiles for FY 2024 (->2027), FY 2025 (->2028), or FY 2026 (->2029).
+"""Analyze H-1B renewal shortfall quartiles across FY 2024-2026 (or a single fiscal year).
 
 Usage:
-    python analysis/analyze_quartiles.py                # Default: FY 2026 -> 2029
+    python analysis/analyze_quartiles.py                # Default: all loaded years pooled (FY 2024-2026)
     python analysis/analyze_quartiles.py --year 2024    # FY 2024 -> 2027 renewals (>= Feb 9, 2027)
     python analysis/analyze_quartiles.py --year 2025    # FY 2025 -> 2028 renewals (>= Feb 9, 2027)
+    python analysis/analyze_quartiles.py --year 2026    # FY 2026 -> 2029 renewals
 """
 
 from __future__ import annotations
@@ -26,10 +27,28 @@ LIGHT_BG = "#F8FAFC"
 GRID_COLOR = "#E2E8F0"
 
 
-def get_quartile_stats(conn: sqlite3.Connection, year: int, extra_where: str) -> tuple[int, int, list[dict]]:
-    base_scope = "fiscal_year = 2026" if year == 2026 else f"fiscal_year = {year} AND renews_after_feb2027 = 1"
-    where = f"{base_scope} AND ({extra_where})"
+def resolve_scope(conn: sqlite3.Connection, year_arg: str) -> tuple[str, str, str, str]:
+    if year_arg == "all":
+        years = [r[0] for r in conn.execute("SELECT DISTINCT fiscal_year FROM lca_individuals ORDER BY fiscal_year")]
+        if len(years) == 1:
+            year_arg = str(years[0])
+        else:
+            yr_span = f"FY {years[0]}–{years[-1]}"
+            ren_span = f"{years[0]+3}–{years[-1]+3}"
+            return (
+                "(fiscal_year = 2026 OR renews_after_feb2027 = 1)",
+                yr_span,
+                ren_span,
+                "02_renewal_shortfall_quartiles.png",
+            )
 
+    y = int(year_arg)
+    scope = "fiscal_year = 2026" if y == 2026 else f"fiscal_year = {y} AND renews_after_feb2027 = 1"
+    return scope, f"FY {y}", str(y + 3), f"02_fy{y}_{y+3}_shortfall_quartiles.png"
+
+
+def get_quartile_stats(conn: sqlite3.Connection, base_scope: str, extra_where: str) -> tuple[int, int, list[dict]]:
+    where = f"({base_scope}) AND ({extra_where})"
     tot = conn.execute(f"SELECT COUNT(*) FROM lca_individuals WHERE {where}").fetchone()[0]
     fail = conn.execute(
         f"SELECT COUNT(*) FROM lca_individuals WHERE {where} AND fails_renewal_3pct_merit = 1"
@@ -104,7 +123,9 @@ def get_quartile_stats(conn: sqlite3.Connection, year: int, extra_where: str) ->
 
 
 def make_chart(
-    year: int,
+    yr_span: str,
+    ren_span: str,
+    out_name: str,
     tot_all: int,
     fail_all: int,
     q_all: list[dict],
@@ -112,11 +133,10 @@ def make_chart(
     fail_ext: int,
     q_ext: list[dict],
 ) -> None:
-    renewal_year = year + 3
     CHART_DIR.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.family": "DejaVu Sans", "axes.edgecolor": "#CBD5E1"})
 
-    fig, ax = plt.subplots(figsize=(11.2, 6.5))
+    fig, ax = plt.subplots(figsize=(11.4, 6.5))
     fig.patch.set_facecolor("white")
 
     q_labels = [
@@ -157,33 +177,27 @@ def make_chart(
     ax.set_xticks(x)
     ax.set_xticklabels(q_labels, fontsize=10, fontweight="bold")
     ax.set_ylabel("Median Total 3-Year Base-Salary Raise Needed (%)", fontsize=11, fontweight="bold", color="#1E293B")
-    ax.set_ylim(0, max(all_tot_med) + 9.5)
+    ax.set_ylim(0, max(all_tot_med) + 10.0)
     ax.yaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
     ax.legend(loc="upper left", frameon=True, facecolor="white", edgecolor=GRID_COLOR, fontsize=10)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
 
     ax.set_title(
-        f"Median Total 3-Year Base-Salary Raise Needed ({year} → {renewal_year}) to Clear {renewal_year} Prevailing Wage Floors",
-        fontsize=11.1, fontweight="bold", color=NAVY, pad=12,
+        f"Median Total 3-Year Base-Salary Raise Needed to Clear {ren_span} Prevailing Wage Floors (by Shortfall Quartile)",
+        fontsize=11.0, fontweight="bold", color=NAVY, pad=12,
     )
     fig.suptitle(
-        f"{fail_all/tot_all*100:.1f}% of FY {year} Individual H-1B Workers ({fail_ext/tot_ext*100:.1f}% of Extensions) Fail {renewal_year} Prevailing Wage Floors",
+        f"{fail_all/tot_all*100:.1f}% of {yr_span} Individual H-1B Renewals ({fail_ext/tot_ext*100:.1f}% of Extensions) Fail {ren_span} Wage Floors",
         fontsize=12.4, fontweight="bold", color="#0F172A", y=0.97,
     )
-    infl_note = {
-        2024: "official 2026–27 tables (0% extra inflation)",
-        2025: "official 2026–27 tables + 1 yr of 3% inflation",
-        2026: "official 2026–27 tables + 3%/yr inflation compounded 3 yrs (2026→2029)",
-    }[year]
     fig.text(
         0.5, 0.015,
-        f"Source: DOL FY {year} Certified H-1B LCAs ({tot_all:,} clean single-worker, full-time, OEWS, single-metro cases) & OFLC 2026–27 Wage Tables.\n"
-        f"Model: +1 wage-level shift vs. {infl_note}; ranged LCAs evaluated conservatively at WAGE_TO.",
-        ha="center", fontsize=8.2, color="#475569", style="italic",
+        f"Source: DOL {yr_span} Certified H-1B LCAs ({tot_all:,} clean single-worker, full-time, OEWS, single-metro renewals ≥ Feb 9, 2027) & OFLC 2026–27 Wage Tables.\n"
+        "Model: +1 wage-level shift vs. 2027 (0% extra), 2028 (+3%), and 2029 (+3%/yr x 3) floors; ranged LCAs evaluated conservatively at WAGE_TO.",
+        ha="center", fontsize=8.1, color="#475569", style="italic",
     )
     plt.tight_layout(rect=[0, 0.06, 1, 0.93])
-    out_name = "03_2029_quartiles_3pct_merit.png" if year == 2026 else f"03_fy{year}_{renewal_year}_quartiles.png"
     out_path = CHART_DIR / out_name
     fig.savefig(out_path, dpi=220)
     plt.close(fig)
@@ -191,24 +205,23 @@ def make_chart(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Analyze 3-year shortfall quartiles for a fiscal year.")
-    parser.add_argument("--year", type=int, default=2026, choices=[2024, 2025, 2026])
+    parser = argparse.ArgumentParser(description="Analyze 3-year shortfall quartiles across fiscal years.")
+    parser.add_argument("--year", choices=["2024", "2025", "2026", "all"], default="all")
     args = parser.parse_args()
-    year = args.year
-    renewal_year = year + 3
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
-        tot_all, fail_all, q_all = get_quartile_stats(conn, year, "1=1")
-        tot_ext, fail_ext, q_ext = get_quartile_stats(conn, year, "is_pure_extension = 1")
+        base_scope, yr_span, ren_span, out_name = resolve_scope(conn, args.year)
+        tot_all, fail_all, q_all = get_quartile_stats(conn, base_scope, "1=1")
+        tot_ext, fail_ext, q_ext = get_quartile_stats(conn, base_scope, "is_pure_extension = 1")
 
         for title, tot, fail, qs in [
-            (f"ALL FY {year} -> {renewal_year} INDIVIDUALS ({tot_all:,} total)", tot_all, fail_all, q_all),
-            (f"PURE FY {year} -> {renewal_year} EXTENSIONS ONLY ({tot_ext:,} total)", tot_ext, fail_ext, q_ext),
+            (f"ALL {yr_span} -> {ren_span} INDIVIDUALS ({tot_all:,} total)", tot_all, fail_all, q_all),
+            (f"PURE {yr_span} -> {ren_span} EXTENSIONS ONLY ({tot_ext:,} total)", tot_ext, fail_ext, q_ext),
         ]:
             print("=" * 108)
-            print(f"{title} — FAILING IN {renewal_year} WITH 3%/YR RAISES: {fail:,} / {tot:,} ({fail/tot*100:.2f}%)")
+            print(f"{title} — FAILING WITH 3%/YR RAISES: {fail:,} / {tot:,} ({fail/tot*100:.2f}%)")
             print("=" * 108)
             print(
                 f"{'Quartile (25% of failing each)':30s} | {'Workers':>8s} | {'Total 3-Yr Raise Range':>22s} | "
@@ -223,9 +236,9 @@ def main() -> None:
                     f"{lbl:30s} | {d['workers']:8,d} | {tot_rng:>22s} | {d['med_tot']:7.1f}% | "
                     f"{cagr_rng:>18s} | {d['med_cagr']:6.1f}% | ${d['med_gap']:11,.0f}"
                 )
-            print(f"*Med Gap = remaining annual dollar shortfall in {renewal_year} AFTER assuming 3%/yr merit raises.\n")
+            print("*Med Gap = remaining annual dollar shortfall at renewal AFTER assuming 3%/yr merit raises.\n")
 
-        make_chart(year, tot_all, fail_all, q_all, tot_ext, fail_ext, q_ext)
+        make_chart(yr_span, ren_span, out_name, tot_all, fail_all, q_all, tot_ext, fail_ext, q_ext)
     finally:
         conn.close()
 

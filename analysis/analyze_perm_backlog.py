@@ -135,7 +135,7 @@ def make_chart(conn: sqlite3.Connection, years: list[int]) -> None:
         ha="center", fontsize=8.1, color="#475569", style="italic",
     )
     plt.tight_layout(rect=[0, 0.055, 1, 0.93])
-    out = CHART_DIR / "07_perm_backlog_2027_impact.png"
+    out = CHART_DIR / "03_perm_backlog_2027_impact.png"
     fig.savefig(out, dpi=220)
     plt.close(fig)
     print(f"\nSaved chart: {out}")

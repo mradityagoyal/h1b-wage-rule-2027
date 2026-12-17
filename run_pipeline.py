@@ -166,18 +166,14 @@ def main() -> None:
     if 2024 in years:
         run_step(py, "pipeline/ingest_perm.py", ["--year", "2024"])
 
-    # 3. Generate charts & summary reports
-    for fy in years:
-        run_step(py, "analysis/analyze_quartiles.py", ["--year", str(fy)])
-    if 2026 in years:
-        run_step(py, "analysis/generate_charts.py")
-        run_step(py, "analysis/employer_occupation_analysis.py", ["--year", "2026"])
-    else:
-        run_step(py, "analysis/employer_occupation_analysis.py", ["--year", str(years[-1])])
-
+    # 3. Generate unified 6-chart suite & summary reports
+    yr_flag = args.year
     run_step(py, "analysis/analyze_multi_year.py")
+    run_step(py, "analysis/analyze_quartiles.py", ["--year", yr_flag])
     if 2024 in years:
         run_step(py, "analysis/analyze_perm_backlog.py")
+    run_step(py, "analysis/employer_occupation_analysis.py", ["--year", yr_flag])
+    run_step(py, "analysis/analyze_stress_tests.py", ["--year", yr_flag])
 
     print("\n" + "=" * 80)
     print("DONE! Unified SQLite database built at: data/lca_analysis.db")
