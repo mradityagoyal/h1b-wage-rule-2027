@@ -1,11 +1,11 @@
-"""Single-command runner: sets up .venv, optionally downloads DOL LCA + PERM files, builds unified SQLite DB, and generates all charts.
+"""Single-command runner: sets up .venv, downloads any missing DOL LCA + PERM files, builds unified SQLite DB, and generates all charts.
 
 Usage:
-    python run_pipeline.py                          # Build FY 2026 (default) using local files in data/
-    python run_pipeline.py --download               # Download FY 2026 LCA + PERM + OFLC wages and run FY 2026
-    python run_pipeline.py --year 2024 --download   # Download & run FY 2024 LCA + PERM pipeline
-    python run_pipeline.py --year 2025 --download   # Download & run FY 2025 LCA + PERM pipeline
-    python run_pipeline.py --year all --download    # Download & run FY 2024, FY 2025, and FY 2026 (LCA + PERM) + all 7 charts
+    python run_pipeline.py                  # Default: download missing files and run ALL years (FY 2024-2026 LCA + FY 2024 PERM)
+    python run_pipeline.py --year 2024      # Download (if missing) & run FY 2024 LCA + FY 2024 PERM only
+    python run_pipeline.py --year 2025      # Download (if missing) & run FY 2025 LCA only
+    python run_pipeline.py --year 2026      # Download (if missing) & run FY 2026 LCA only
+    python run_pipeline.py --no-download    # Use files already placed under data/ without downloading
 """
 
 from __future__ import annotations
@@ -131,13 +131,20 @@ def main() -> None:
     parser.add_argument(
         "--year",
         choices=["2024", "2025", "2026", "all"],
-        default="2026",
-        help="Fiscal year pipeline to run (2024, 2025, 2026, or all). Default: 2026.",
+        default="all",
+        help="Fiscal year pipeline to run (2024, 2025, 2026, or all). Default: all.",
     )
     parser.add_argument(
         "--download",
         action="store_true",
-        help="Download official DOL LCA + PERM + OFLC wage files for the selected year(s) into data/ first.",
+        default=True,
+        help="Download missing official DOL files into data/ before running (enabled by default).",
+    )
+    parser.add_argument(
+        "--no-download",
+        dest="download",
+        action="store_false",
+        help="Skip downloading; require all needed DOL files to already exist under data/.",
     )
     args = parser.parse_args()
 
