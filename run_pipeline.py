@@ -160,14 +160,13 @@ def main() -> None:
         run_step(py, "pipeline/ingest_perm.py", ["--year", "2024"])
 
     # 3. Generate charts & summary reports
+    for fy in years:
+        run_step(py, "analysis/analyze_quartiles.py", ["--year", str(fy)])
     if 2026 in years:
         run_step(py, "analysis/generate_charts.py")
-        run_step(py, "analysis/analyze_quartiles.py", ["--year", "2026"])
         run_step(py, "analysis/employer_occupation_analysis.py", ["--year", "2026"])
     else:
-        for fy in years:
-            run_step(py, "analysis/analyze_quartiles.py", ["--year", str(fy)])
-            run_step(py, "analysis/employer_occupation_analysis.py", ["--year", str(fy)])
+        run_step(py, "analysis/employer_occupation_analysis.py", ["--year", str(years[-1])])
 
     run_step(py, "analysis/analyze_multi_year.py")
     if 2024 in years:

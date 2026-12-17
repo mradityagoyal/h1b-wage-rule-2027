@@ -1,63 +1,48 @@
-# H-1B LCA Prevailing Wage Impact Analysis (2027–2029)
-
 # H-1B & PERM Prevailing Wage Impact Analysis (2027–2029)
 
-A reproducible SQLite data pipeline and validation repository measuring how many **FY 2026 Certified H-1B Labor Condition Applications (LCAs)** would fail under the U.S. Department of Labor's **February 9, 2027** prevailing wage overhaul (`91 FR 82032`, RIN `1205-AC30`) — and how much base-salary growth workers need over the next 3 years to clear their **2029 H-1B renewal**.
 A reproducible SQLite data pipeline and validation repository measuring how many **FY 2024–FY 2026 Certified H-1B Labor Condition Applications (LCAs)** and **FY 2024 Certified PERM green-card applications** fail under the U.S. Department of Labor's **February 9, 2027** prevailing wage overhaul (`91 FR 82032`, RIN `1205-AC30`).
 
-![2029 H-1B Wage Gap by Shortfall Quartile](charts/03_2029_quartiles_3pct_merit.png)
-Across **1,050,020** clean individual H-1B renewals spanning three consecutive fiscal years (**2027, 2028, and 2029 renewal waves**), **58.3%–63.1%** fail under a conservative `WAGE_TO` model — and **67.0%–70.3%** fail among exact-salary filings.
+---
+
+## Most Imminent Impact: The 2027 Renewal Cliff (FY 2024 → 2027)
+
+The first wave hits workers whose 3-year H-1B approvals from **FY 2024** expire on or after **February 9, 2027** (**302,811** clean individual workers; **84,424** pure extensions):
+
+![2027 H-1B Renewal Wage Gap by Shortfall Quartile](charts/03_fy2024_2027_quartiles.png)
+
+- **Zero future inflation guesswork:** Compounding FY 2024 base salaries forward 3 years at **+3%/yr (+9.3%)** and comparing directly against the **official 2026–27 OFLC wage tables** (`+1` level shift):
+  - **58.75%** of all FY 2024 → 2027 renewals (**177,892 / 302,811**) fail at `WAGE_TO` (**67.36%** of exact-salary filings; **73.63%** at `WAGE_FROM`).
+  - **50.47%** of pure extensions (`CONTINUED_EMPLOYMENT`, **42,605 / 84,424**) fail at `WAGE_TO` (**66.2%** at `WAGE_FROM`).
+  - Even with **5%/yr raises every year for 3 years (+15.8%)**, **48.29%** of all FY 2024 renewals (**37.06%** of pure extensions) still fail.
+- **Early-filing escape window closes after August 9, 2027:** Employers can file H-1B extensions up to 6 months before expiration, so workers expiring between Feb 9 and Aug 9, 2027 may try to file *before* February 9, 2027 to kick the can down the road by 3 years. Workers expiring **after August 9, 2027** legally cannot file early — and **61.55%** of that unavoidable FY 2024 cohort fail even after 3%/yr raises.
+
+| 2027 Shortfall Quartile (25% of failing each) | All Failing 2024→2027 (`n = 177,892`) | Failing Pure Extensions (`n = 42,605`) |
+|---|---:|---:|
+| **Q1** (Smallest gap) | **13.8%** total (**4.4%/yr**) | **12.4%** total (**4.0%/yr**) |
+| **Q2** (Moderate gap) | **22.7%** total (**7.1%/yr**) | **18.5%** total (**5.8%/yr**) |
+| **Q3** (Large gap) | **32.0%** total (**9.7%/yr**) | **25.4%** total (**7.8%/yr**) |
+| **Q4** (Largest gap) | **44.1%** total (**13.0%/yr**) | **36.4%** total (**10.9%/yr**) |
 
 ---
 
-![Multi-Year H-1B Renewal Wave Comparison](charts/06_multi_year_renewal_comparison.png)
+## Multi-Year Renewal Waves: 2027, 2028, and 2029
 
-## Headline Findings (FY 2026 Clean Individual H-1B Cohort)
-
-From **492,941** Certified FY 2026 H-1B LCAs, we isolate **360,301** clean individual workers (**1 employee**, **full-time**, **OEWS-leveled**, **single metro Area** including same-metro hybrid home+office filings, excluding ACWIA higher-ed/teaching-hospital mismatches and obvious hourly-unit typos):
-
-- **Even assuming every worker receives a flat 3%/yr merit raise (2026 → 2029):**
-  - **63.05%** of all individual H-1B workers (**227,183 / 360,301**) still **fail** the projected 2029 prevailing wage floor.
-  - **59.92%** of pure H-1B extensions (`CONTINUED_EMPLOYMENT`, **55,764 / 93,063**) still **fail**.
-  - Even with **5%/yr raises every single year for 3 years (+15.8%)**, **52.41%** of all individuals (**47.13%** of pure extensions) still fail.
-- **How big a 3-year raise is needed?** Dividing the failing workers into 4 equal quartiles (25% each, smallest gap → largest gap):
-
-| Shortfall Quartile (25% of failing each) |  All Failing Individuals (`n = 227,183`) |   Failing Pure Extensions (`n = 55,764`) |
-| ---------------------------------------- | -----------------------------------------: | -----------------------------------------: |
-| **Q1** (Smallest gap)              |  **14.1%** total (**4.5%/yr**) |  **13.2%** total (**4.2%/yr**) |
-| **Q2** (Moderate gap)              |  **23.1%** total (**7.2%/yr**) |  **20.4%** total (**6.4%/yr**) |
-| **Q3** (Large gap)                 |  **31.2%** total (**9.5%/yr**) |  **27.7%** total (**8.5%/yr**) |
-| **Q4** (Largest gap)               | **41.5%** total (**12.3%/yr**) | **37.1%** total (**11.1%/yr**) |
-
----
-
-## Multi-Year Renewal Waves: FY 2024 → 2027, FY 2025 → 2028, and FY 2026 → 2029
-
-## Most Imminent Impact: The 2027 Renewal Cliff (FY 2024 Filings)
-
-Extending the exact same clean-cohort methodology across **three full DOL fiscal years** (**1,050,020** clean individual H-1B filings expiring on or after February 9, 2027) shows the shortfall is not a one-year artifact — it hits all three consecutive renewal waves:
-The earliest wave hits workers whose 3-year H-1B approvals from **FY 2024** expire on or after **February 9, 2027** (**302,811** clean individual workers; **84,424** pure extensions):
+Extending the exact same clean-cohort methodology across **three full DOL fiscal years** (**1,050,020** clean individual H-1B filings expiring on or after February 9, 2027) shows the shortfall persists across all three consecutive renewal waves (**58.3%–63.1%** at `WAGE_TO`; **67.0%–70.3%** on exact-salary filings):
 
 ![Multi-Year H-1B Renewal Wave Comparison](charts/06_multi_year_renewal_comparison.png)
 
-- **No future inflation guesswork required:** Compounding FY 2024 base salaries forward 3 years at **+3%/yr (+9.3%)** and comparing directly against the **official 2026–27 OFLC wage tables** (`+1` level shift):
-  - **58.75%** of all FY 2024 → 2027 renewals (**67.36%** of exact-salary filings; **73.63%** at `WAGE_FROM`) fail the 2027 floor.
-  - **50.47%** of pure extensions (`CONTINUED_EMPLOYMENT`) fail at `WAGE_TO` (**66.2%** at `WAGE_FROM`).
-- **Early-filing escape window closes after August 9, 2027:** Because employers can file H-1B extensions up to 6 months before expiration, workers expiring between Feb 9 and Aug 9, 2027 may try to file *before* February 9, 2027 to kick the can down the road by 3 years. Workers expiring **after August 9, 2027** legally cannot file early — and **61.55%** of that unavoidable FY 2024 cohort fail even after 3%/yr raises.
+| Renewal Wave | Clean Individuals | All (`+3%/yr`, `WAGE_TO`) | All (`+5%/yr`, `WAGE_TO`) | Pure Extensions (`+3%/yr`) | Exact-Salary Only (`+3%/yr`) | All (`+3%/yr`, `WAGE_FROM`) |
+|---|---:|---:|---:|---:|---:|---:|
+| **FY 2024 → 2027** (`end_date >= 2027-02-09`) | 302,811 | **58.75%** | 48.29% | **50.47%** (`n=84,424`) | **67.36%** | **73.63%** |
+| **FY 2025 → 2028** (`end_date >= 2027-02-09`) | 386,917 | **58.27%** | 46.78% | **51.67%** (`n=103,076`) | **67.01%** | **73.41%** |
+| **FY 2026 → 2029** (All clean filings) | 360,292 | **63.05%** | 52.41% | **59.91%** (`n=93,063`) | **70.34%** | **75.67%** |
 
-| Renewal Wave                                           | Clean Individuals | All (`+3%/yr`, `WAGE_TO`) | All (`+5%/yr`, `WAGE_TO`) |     Pure Extensions (`+3%/yr`) | Exact-Salary Only (`+3%/yr`) | All (`+3%/yr`, `WAGE_FROM`) |
-| ------------------------------------------------------ | ----------------: | ----------------------------: | ----------------------------: | -------------------------------: | -----------------------------: | ------------------------------: |
-| **FY 2024 → 2027** (`end_date >= 2027-02-09`) |           302,811 |              **58.75%** |                        48.29% |  **50.47%** (`n=84,424`) |               **67.36%** |                **73.63%** |
-| **FY 2025 → 2028** (`end_date >= 2027-02-09`) |           386,917 |              **58.27%** |                        46.78% | **51.67%** (`n=103,076`) |               **67.01%** |                **73.41%** |
-| **FY 2026 → 2029** (All clean filings)          |           360,292 |              **63.05%** |                        52.41% |  **59.91%** (`n=93,063`) |               **70.34%** |                **75.67%** |
-
-- **FY 2024 → 2027 requires zero future inflation projection:** 2024 base salaries are compounded `+3%/yr` for 3 years (`× 1.0927`) and compared directly against the **official 2026–27 OFLC wage tables** (`+1` level shift). Even among the FY 2024 workers expiring after **August 9, 2027** (who legally cannot beat the Feb 9 deadline via the 6-month early-filing window), **61.55%** fail at `WAGE_TO`.
-- **FY 2025 → 2028:** Compounds 2025 base salaries `+3%/yr` for 3 years against the 2026–27 wage tables plus 1 year of 3% wage-floor inflation (`58.27%` fail; even against *uninflated* 2026–27 tables, `52.59%` fail, and `61.27%` of exact-salary filings fail).
+- **2028 Wave (FY 2025 → 2028):** Compounds 2025 base salaries `+3%/yr` for 3 years against the 2026–27 wage tables plus 1 year of 3% wage-floor inflation (**58.27%** fail; even against *uninflated* 2026–27 tables, **52.59%** fail, and **61.27%** of exact-salary filings fail).
 - **FY 2025 Q4 data-quality fix:** DOL's `LCA_Worksites_FY2025_Q4.xlsx` omits `WORKSITE_COUNTY` on 137,609 Q4 rows while preserving 5-digit ZIP codes; [ingest_lca.py](pipeline/ingest_lca.py) deterministically backfills missing areas via `(state, zip5)` from matched Q1–Q3 worksites, reducing unmatched FY 2025 worksites from 18.43% to **0.45%**.
 
 ---
 
-## How Big a Raise Is Needed? (FY 2026 → 2029 Shortfall Quartiles)
+## 2029 Renewal Wave Shortfall Quartiles (FY 2026 → 2029)
 
 ![2029 H-1B Wage Gap by Shortfall Quartile](charts/03_2029_quartiles_3pct_merit.png)
 
