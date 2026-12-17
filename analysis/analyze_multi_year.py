@@ -1,8 +1,7 @@
 """Compare H-1B prevailing wage failure rates across FY 2024 (->2027), FY 2025 (->2028), and FY 2026 (->2029).
 
-Reads whichever of `lca_individuals_fy2024`, `lca_individuals_fy2025`, and `lca_individuals_2029`
-exist in `data/lca_analysis.db`, prints a side-by-side summary table, and generates
-`charts/06_multi_year_renewal_comparison.png` when 2+ years are present.
+Queries the unified `lca_individuals` table in `data/lca_analysis.db` and generates
+`charts/06_multi_year_renewal_comparison.png` when 2+ fiscal years are present.
 """
 
 from __future__ import annotations
@@ -20,96 +19,48 @@ CHART_DIR = Path("charts")
 NAVY = "#1B365D"
 CORAL = "#D94F3D"
 TEAL = "#2A9D8F"
-SLATE = "#475569"
 LIGHT_BG = "#F8FAFC"
 GRID_COLOR = "#E2E8F0"
 
 
-def table_exists(conn: sqlite3.Connection, name: str) -> bool:
-    return (
-        conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
-        ).fetchone()
-        is not None
-    )
-
-
 def collect_fy_summary(conn: sqlite3.Connection, year: int) -> dict | None:
-    if year in (2024, 2025):
-        tbl = f"lca_individuals_fy{year}"
-        if not table_exists(conn, tbl):
-            return None
-        r = conn.execute(
-            f"""
-            SELECT
-                COUNT(*) AS n_all,
-                SUM(fails_renewal_3pct_merit) AS f_all,
-                SUM(fails_renewal_5pct_merit) AS f_all_5,
-                SUM(fails_renewal_from_3pct_merit) AS f_all_from,
-                SUM(CASE WHEN is_pure_extension = 1 THEN 1 ELSE 0 END) AS n_ext,
-                SUM(CASE WHEN is_pure_extension = 1 THEN fails_renewal_3pct_merit ELSE 0 END) AS f_ext,
-                SUM(CASE WHEN is_pure_extension = 1 THEN fails_renewal_5pct_merit ELSE 0 END) AS f_ext_5,
-                SUM(CASE WHEN has_wage_to = 0 THEN 1 ELSE 0 END) AS n_exact,
-                SUM(CASE WHEN has_wage_to = 0 THEN fails_renewal_3pct_merit ELSE 0 END) AS f_exact,
-                SUM(CASE WHEN is_unavoidable_rule = 1 THEN 1 ELSE 0 END) AS n_unavoid,
-                SUM(CASE WHEN is_unavoidable_rule = 1 THEN fails_renewal_3pct_merit ELSE 0 END) AS f_unavoid
-            FROM {tbl}
-            WHERE renews_after_feb2027 = 1
-            """
-        ).fetchone()
-        return {
-            "year": year,
-            "renewal_year": year + 3,
-            "label": f"FY {year} → {year + 3}\n(Renewals ≥ Feb 2027)",
-            "n_all": r["n_all"],
-            "all_3pct": r["f_all"] / r["n_all"] * 100.0,
-            "all_5pct": r["f_all_5"] / r["n_all"] * 100.0,
-            "all_from": r["f_all_from"] / r["n_all"] * 100.0,
-            "n_ext": r["n_ext"],
-            "ext_3pct": r["f_ext"] / r["n_ext"] * 100.0,
-            "ext_5pct": r["f_ext_5"] / r["n_ext"] * 100.0,
-            "n_exact": r["n_exact"],
-            "exact_3pct": r["f_exact"] / r["n_exact"] * 100.0,
-            "n_unavoid": r["n_unavoid"],
-            "unavoid_3pct": (r["f_unavoid"] / r["n_unavoid"] * 100.0) if r["n_unavoid"] else 0.0,
-        }
-
-    if year == 2026:
-        tbl = "lca_individuals_2029"
-        if not table_exists(conn, tbl):
-            return None
-        r = conn.execute(
-            """
-            SELECT
-                COUNT(*) AS n_all,
-                SUM(fails_2029_with_3pct_merit) AS f_all,
-                SUM(fails_2029_with_5pct_merit) AS f_all_5,
-                SUM(CASE WHEN (wage_from_annual * 1.092727) < floor_2029_annual THEN 1 ELSE 0 END) AS f_all_from,
-                SUM(CASE WHEN is_pure_extension = 1 THEN 1 ELSE 0 END) AS n_ext,
-                SUM(CASE WHEN is_pure_extension = 1 THEN fails_2029_with_3pct_merit ELSE 0 END) AS f_ext,
-                SUM(CASE WHEN is_pure_extension = 1 THEN fails_2029_with_5pct_merit ELSE 0 END) AS f_ext_5,
-                SUM(CASE WHEN has_wage_to = 0 THEN 1 ELSE 0 END) AS n_exact,
-                SUM(CASE WHEN has_wage_to = 0 THEN fails_2029_with_3pct_merit ELSE 0 END) AS f_exact
-            FROM lca_individuals_2029
-            """
-        ).fetchone()
-        return {
-            "year": 2026,
-            "renewal_year": 2029,
-            "label": "FY 2026 → 2029\n(All Clean Filings)",
-            "n_all": r["n_all"],
-            "all_3pct": r["f_all"] / r["n_all"] * 100.0,
-            "all_5pct": r["f_all_5"] / r["n_all"] * 100.0,
-            "all_from": r["f_all_from"] / r["n_all"] * 100.0,
-            "n_ext": r["n_ext"],
-            "ext_3pct": r["f_ext"] / r["n_ext"] * 100.0,
-            "ext_5pct": r["f_ext_5"] / r["n_ext"] * 100.0,
-            "n_exact": r["n_exact"],
-            "exact_3pct": r["f_exact"] / r["n_exact"] * 100.0,
-            "n_unavoid": r["n_all"],
-            "unavoid_3pct": r["f_all"] / r["n_all"] * 100.0,
-        }
-    return None
+    scope = "1=1" if year == 2026 else "renews_after_feb2027 = 1"
+    r = conn.execute(
+        f"""
+        SELECT
+            COUNT(*) AS n_all,
+            SUM(fails_renewal_3pct_merit) AS f_all,
+            SUM(fails_renewal_5pct_merit) AS f_all_5,
+            SUM(fails_renewal_from_3pct_merit) AS f_all_from,
+            SUM(CASE WHEN is_pure_extension = 1 THEN 1 ELSE 0 END) AS n_ext,
+            SUM(CASE WHEN is_pure_extension = 1 THEN fails_renewal_3pct_merit ELSE 0 END) AS f_ext,
+            SUM(CASE WHEN is_pure_extension = 1 THEN fails_renewal_5pct_merit ELSE 0 END) AS f_ext_5,
+            SUM(CASE WHEN has_wage_to = 0 THEN 1 ELSE 0 END) AS n_exact,
+            SUM(CASE WHEN has_wage_to = 0 THEN fails_renewal_3pct_merit ELSE 0 END) AS f_exact,
+            SUM(CASE WHEN is_unavoidable_rule = 1 THEN 1 ELSE 0 END) AS n_unavoid,
+            SUM(CASE WHEN is_unavoidable_rule = 1 THEN fails_renewal_3pct_merit ELSE 0 END) AS f_unavoid
+        FROM lca_individuals
+        WHERE fiscal_year = ? AND {scope}
+        """,
+        (year,),
+    ).fetchone()
+    if not r or not r["n_all"]:
+        return None
+    return {
+        "year": year,
+        "renewal_year": year + 3,
+        "n_all": r["n_all"],
+        "all_3pct": r["f_all"] / r["n_all"] * 100.0,
+        "all_5pct": r["f_all_5"] / r["n_all"] * 100.0,
+        "all_from": r["f_all_from"] / r["n_all"] * 100.0,
+        "n_ext": r["n_ext"],
+        "ext_3pct": r["f_ext"] / r["n_ext"] * 100.0,
+        "ext_5pct": r["f_ext_5"] / r["n_ext"] * 100.0,
+        "n_exact": r["n_exact"],
+        "exact_3pct": r["f_exact"] / r["n_exact"] * 100.0,
+        "n_unavoid": r["n_unavoid"],
+        "unavoid_3pct": (r["f_unavoid"] / r["n_unavoid"] * 100.0) if r["n_unavoid"] else 0.0,
+    }
 
 
 def make_comparison_chart(summaries: list[dict]) -> None:
@@ -147,10 +98,7 @@ def make_comparison_chart(summaries: list[dict]) -> None:
                 color="#0F172A",
             )
 
-    xlabels = [
-        f"FY {s['year']} → {s['renewal_year']}\n(n = {s['n_all']:,})"
-        for s in summaries
-    ]
+    xlabels = [f"FY {s['year']} → {s['renewal_year']}\n(n = {s['n_all']:,})" for s in summaries]
     ax.set_xticks(x)
     ax.set_xticklabels(xlabels, fontsize=10.5, fontweight="bold")
     ax.set_ylabel("% Failing Projected Renewal Prevailing Wage Floor", fontsize=10.8, fontweight="bold", color="#1E293B")
@@ -165,8 +113,10 @@ def make_comparison_chart(summaries: list[dict]) -> None:
         "Share of Clean Individual H-1B Filings Failing Their 3-Year Renewal Floor (+3%/yr Merit Raises)",
         fontsize=11.3, fontweight="bold", color=NAVY, pad=12,
     )
+    lo_pct = int(min(all_vals))
+    hi_pct = round(max(all_vals))
     fig.suptitle(
-        "Three Consecutive H-1B Renewal Waves (2027–2029) Face 58%–63% Prevailing Wage Failure Rates",
+        f"Three Consecutive H-1B Renewal Waves (2027–2029) Face {lo_pct}%–{hi_pct}% Prevailing Wage Failure Rates",
         fontsize=12.8, fontweight="bold", color="#0F172A", y=0.97,
     )
     fig.text(
@@ -188,7 +138,7 @@ def main() -> None:
     try:
         summaries = [s for y in (2024, 2025, 2026) if (s := collect_fy_summary(conn, y)) is not None]
         if not summaries:
-            print("No lca_individuals tables found in data/lca_analysis.db.")
+            print("No rows found in lca_individuals.")
             return
 
         print("=" * 116)

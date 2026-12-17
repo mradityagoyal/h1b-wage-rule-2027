@@ -193,18 +193,19 @@ LIMIT 15;
 
 ---
 
-## 9. Clean Individual H-1B Cohort (`lca_individuals_2029`): 2027 & 2029 Pass / Fail by Filing Type
-Single-worker, full-time, OEWS-leveled, single-metro-Area FY 2026 Certified H-1B workers (`n = 363,959`), with 3%/yr DOL wage inflation compounded over 3 years (`+9.27%`) and conservative `WAGE_TO` evaluation.
+## 9. Clean Individual H-1B Cohort (`lca_individuals`, FY 2026): 2027 & 2029 Pass / Fail by Filing Type
+Single-worker, full-time, OEWS-leveled, single-metro-Area FY 2026 Certified H-1B workers (`n = 360,292`), with 3%/yr DOL wage inflation compounded over 3 years (`+9.27%`) and conservative `WAGE_TO` evaluation.
 
 ```sql
 SELECT
     filing_type,
     COUNT(*) AS workers,
     ROUND(SUM(fails_2027) * 100.0 / COUNT(*), 2) AS fail_2027_pct,
-    ROUND(SUM(fails_2029_flat) * 100.0 / COUNT(*), 2) AS fail_2029_flat_pct,
-    ROUND(SUM(fails_2029_with_3pct_merit) * 100.0 / COUNT(*), 2) AS fail_2029_3pct_merit_pct,
-    ROUND(SUM(fails_2029_with_5pct_merit) * 100.0 / COUNT(*), 2) AS fail_2029_5pct_merit_pct
-FROM lca_individuals_2029
+    ROUND(SUM(fails_renewal_flat) * 100.0 / COUNT(*), 2) AS fail_2029_flat_pct,
+    ROUND(SUM(fails_renewal_3pct_merit) * 100.0 / COUNT(*), 2) AS fail_2029_3pct_merit_pct,
+    ROUND(SUM(fails_renewal_5pct_merit) * 100.0 / COUNT(*), 2) AS fail_2029_5pct_merit_pct
+FROM lca_individuals
+WHERE fiscal_year = 2026
 GROUP BY filing_type
 ORDER BY workers DESC;
 ```
@@ -212,39 +213,79 @@ ORDER BY workers DESC;
 ---
 
 ## 10. 2029 Failing Workers Broken into 4 Shortfall Quartiles (Assuming 3%/yr Merit Raises)
-Replace `WHERE fails_2029_with_3pct_merit = 1` with `WHERE is_pure_extension = 1 AND fails_2029_with_3pct_merit = 1` to isolate pure H-1B extensions.
+Add `AND is_pure_extension = 1` inside `WHERE` to isolate pure H-1B extensions.
 
 ```sql
 WITH ranked AS (
     SELECT
-        total_raise_pct_2029,
-        annual_cagr_pct_2029,
-        ROUND(floor_2029_annual - (eval_base_wage_2026 * 1.092727), 2) AS gap_after_3pct_merit,
-        NTILE(4) OVER (ORDER BY total_raise_pct_2029) AS quartile
-    FROM lca_individuals_2029
-    WHERE fails_2029_with_3pct_merit = 1
+        total_raise_pct_needed,
+        annual_cagr_pct_needed,
+        dollar_gap_after_3pct,
+        NTILE(4) OVER (ORDER BY total_raise_pct_needed) AS quartile
+    FROM lca_individuals
+    WHERE fiscal_year = 2026
+      AND fails_renewal_3pct_merit = 1
 ),
 numbered AS (
     SELECT
         quartile,
-        total_raise_pct_2029,
-        annual_cagr_pct_2029,
-        gap_after_3pct_merit,
-        ROW_NUMBER() OVER (PARTITION BY quartile ORDER BY total_raise_pct_2029) AS rn,
+        total_raise_pct_needed,
+        annual_cagr_pct_needed,
+        dollar_gap_after_3pct,
+        ROW_NUMBER() OVER (PARTITION BY quartile ORDER BY total_raise_pct_needed) AS rn,
         COUNT(*) OVER (PARTITION BY quartile) AS cnt
     FROM ranked
 )
 SELECT
-    r.quartile,
+    quartile,
     COUNT(*) AS workers,
-    ROUND(MIN(r.total_raise_pct_2029), 1) AS min_3yr_raise_pct,
-    ROUND(MAX(r.total_raise_pct_2029), 1) AS max_3yr_raise_pct,
-    MAX(CASE WHEN n.rn = (n.cnt + 1) / 2 THEN n.total_raise_pct_2029 END) AS median_3yr_raise_pct,
-    MAX(CASE WHEN n.rn = (n.cnt + 1) / 2 THEN n.annual_cagr_pct_2029 END) AS median_annual_cagr_pct,
-    ROUND(MAX(CASE WHEN n.rn = (n.cnt + 1) / 2 THEN n.gap_after_3pct_merit END), 0) AS median_2029_dollar_gap
-FROM ranked r
-JOIN numbered n ON n.quartile = r.quartile
-               AND n.total_raise_pct_2029 = r.total_raise_pct_2029
-GROUP BY r.quartile
-ORDER BY r.quartile;
+    ROUND(MIN(total_raise_pct_needed), 1) AS min_3yr_raise_pct,
+    ROUND(MAX(total_raise_pct_needed), 1) AS max_3yr_raise_pct,
+    MAX(CASE WHEN rn = (cnt + 1) / 2 THEN total_raise_pct_needed END) AS median_3yr_raise_pct,
+    MAX(CASE WHEN rn = (cnt + 1) / 2 THEN annual_cagr_pct_needed END) AS median_annual_cagr_pct,
+    ROUND(MAX(CASE WHEN rn = (cnt + 1) / 2 THEN dollar_gap_after_3pct END), 0) AS median_2029_dollar_gap
+FROM numbered
+GROUP BY quartile
+ORDER BY quartile;
+```
+
+---
+
+## 11. Multi-Year Renewal Wave Comparison (FY 2024 → 2027, FY 2025 → 2028, FY 2026 → 2029)
+
+```sql
+SELECT
+    fiscal_year,
+    renewal_year,
+    COUNT(*) AS workers,
+    ROUND(AVG(fails_renewal_3pct_merit) * 100.0, 2) AS fail_3pct_wage_to,
+    ROUND(AVG(fails_renewal_from_3pct_merit) * 100.0, 2) AS fail_3pct_wage_from,
+    ROUND(AVG(CASE WHEN has_wage_to = 0 THEN fails_renewal_3pct_merit END) * 100.0, 2) AS fail_exact_salary_only,
+    ROUND(AVG(CASE WHEN is_pure_extension = 1 THEN fails_renewal_3pct_merit END) * 100.0, 2) AS fail_pure_extensions
+FROM lca_individuals
+WHERE fiscal_year = 2026 OR renews_after_feb2027 = 1
+GROUP BY fiscal_year, renewal_year
+ORDER BY fiscal_year;
+```
+
+---
+
+## 12. FY 2024 PERM Green-Card Queue Impact (India & China H-1B Beneficiaries)
+
+```sql
+SELECT
+    CASE
+        WHEN class_of_admission = 'H-1B' AND country_of_citizenship = 'INDIA' THEN 'India H-1B (EB-2/EB-3 Queue)'
+        WHEN class_of_admission = 'H-1B' AND country_of_citizenship = 'CHINA' THEN 'China H-1B (EB-2/EB-3 Queue)'
+        WHEN class_of_admission = 'H-1B' THEN 'Rest of World H-1B'
+        ELSE 'Non-H-1B PERM'
+    END AS cohort,
+    COUNT(*) AS workers,
+    ROUND(AVG(fails_renewal_3pct_merit) * 100.0, 2) AS fail_3pct_wage_to,
+    ROUND(AVG(fails_renewal_from_3pct_merit) * 100.0, 2) AS fail_3pct_wage_from,
+    ROUND(AVG(CASE WHEN has_wage_to = 0 THEN fails_renewal_3pct_merit END) * 100.0, 2) AS fail_exact_salary_only
+FROM perm_cases
+WHERE fiscal_year = 2024 AND is_clean_eval = 1
+GROUP BY cohort
+ORDER BY workers DESC;
 ```

@@ -54,7 +54,8 @@ def make_charts() -> None:
         FROM lca_evaluation e
         JOIN lca_cases c ON c.case_number = e.case_number
         JOIN lca_worksites w ON w.case_number = e.case_number
-        WHERE e.eval_status = 'evaluated'
+        WHERE e.fiscal_year = 2026
+          AND e.eval_status = 'evaluated'
           AND e.fails_any_worksite = 1
           AND w.fails_new_floor = 1
           AND w.eval_wage_annual >= 10000
@@ -180,19 +181,20 @@ def make_charts() -> None:
                 / SUM(c.continued_employment) AS ext_fail_pct
         FROM lca_evaluation e
         JOIN lca_cases c ON c.case_number = e.case_number
-        WHERE e.eval_status = 'evaluated'
+        WHERE e.fiscal_year = 2026
+          AND e.eval_status = 'evaluated'
           AND c.primary_pw_wage_level IN ('I', 'II', 'III', 'IV')
         GROUP BY c.primary_pw_wage_level
         ORDER BY CASE c.primary_pw_wage_level WHEN 'I' THEN 1 WHEN 'II' THEN 2 WHEN 'III' THEN 3 WHEN 'IV' THEN 4 END
         """
     ).fetchall()
 
-    # Stress-test values
-    st_all = conn.execute("SELECT SUM(CASE WHEN fails_any_worksite=1 THEN total_worker_positions ELSE 0 END)*100.0/SUM(total_worker_positions) FROM lca_evaluation WHERE eval_status='evaluated'").fetchone()[0]
-    st_ext = conn.execute("SELECT SUM(CASE WHEN e.fails_any_worksite=1 THEN c.continued_employment ELSE 0 END)*100.0/SUM(c.continued_employment) FROM lca_evaluation e JOIN lca_cases c ON c.case_number=e.case_number WHERE e.eval_status='evaluated'").fetchone()[0]
-    st_l13 = conn.execute("SELECT SUM(CASE WHEN e.fails_any_worksite=1 THEN e.total_worker_positions ELSE 0 END)*100.0/SUM(e.total_worker_positions) FROM lca_evaluation e JOIN lca_cases c ON c.case_number=e.case_number WHERE e.eval_status='evaluated' AND c.primary_pw_wage_level IN ('I','II','III')").fetchone()[0]
-    st_skeptic = conn.execute("SELECT SUM(CASE WHEN eval_status='evaluated' AND fails_any_worksite=1 THEN total_worker_positions ELSE 0 END)*100.0/SUM(total_worker_positions) FROM lca_evaluation").fetchone()[0]
-    st_q4 = conn.execute("SELECT SUM(CASE WHEN e.fails_any_worksite=1 THEN e.total_worker_positions ELSE 0 END)*100.0/SUM(e.total_worker_positions) FROM lca_evaluation e JOIN lca_cases c ON c.case_number=e.case_number WHERE e.eval_status='evaluated' AND c.quarter='Q4'").fetchone()[0]
+    # Stress-test values (FY 2026)
+    st_all = conn.execute("SELECT SUM(CASE WHEN fails_any_worksite=1 THEN total_worker_positions ELSE 0 END)*100.0/SUM(total_worker_positions) FROM lca_evaluation WHERE fiscal_year=2026 AND eval_status='evaluated'").fetchone()[0]
+    st_ext = conn.execute("SELECT SUM(CASE WHEN e.fails_any_worksite=1 THEN c.continued_employment ELSE 0 END)*100.0/SUM(c.continued_employment) FROM lca_evaluation e JOIN lca_cases c ON c.case_number=e.case_number WHERE e.fiscal_year=2026 AND e.eval_status='evaluated'").fetchone()[0]
+    st_l13 = conn.execute("SELECT SUM(CASE WHEN e.fails_any_worksite=1 THEN e.total_worker_positions ELSE 0 END)*100.0/SUM(e.total_worker_positions) FROM lca_evaluation e JOIN lca_cases c ON c.case_number=e.case_number WHERE e.fiscal_year=2026 AND e.eval_status='evaluated' AND c.primary_pw_wage_level IN ('I','II','III')").fetchone()[0]
+    st_skeptic = conn.execute("SELECT SUM(CASE WHEN eval_status='evaluated' AND fails_any_worksite=1 THEN total_worker_positions ELSE 0 END)*100.0/SUM(total_worker_positions) FROM lca_evaluation WHERE fiscal_year=2026").fetchone()[0]
+    st_q4 = conn.execute("SELECT SUM(CASE WHEN e.fails_any_worksite=1 THEN e.total_worker_positions ELSE 0 END)*100.0/SUM(e.total_worker_positions) FROM lca_evaluation e JOIN lca_cases c ON c.case_number=e.case_number WHERE e.fiscal_year=2026 AND e.eval_status='evaluated' AND c.quarter='Q4'").fetchone()[0]
 
     # ------------------------------------------------------------------
     # CHART 2: Failure Rate by Wage Level + Robustness Stress Tests

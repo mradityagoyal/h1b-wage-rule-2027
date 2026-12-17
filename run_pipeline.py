@@ -1,11 +1,11 @@
-"""Single-command runner: sets up .venv, optionally downloads DOL files, builds SQLite DB, and runs analysis.
+"""Single-command runner: sets up .venv, optionally downloads DOL LCA + PERM files, builds unified SQLite DB, and generates all charts.
 
 Usage:
-    python run_pipeline.py                          # Build FY 2026 -> 2029 (default) using local files in data/
-    python run_pipeline.py --download               # Download FY 2026 + OFLC wages and run FY 2026 pipeline
-    python run_pipeline.py --year 2024 --download   # Download & run FY 2024 -> 2027 renewal pipeline
-    python run_pipeline.py --year 2025 --download   # Download & run FY 2025 -> 2028 renewal pipeline
-    python run_pipeline.py --year all --download    # Download & run FY 2024, FY 2025, and FY 2026 pipelines
+    python run_pipeline.py                          # Build FY 2026 (default) using local files in data/
+    python run_pipeline.py --download               # Download FY 2026 LCA + PERM + OFLC wages and run FY 2026
+    python run_pipeline.py --year 2024 --download   # Download & run FY 2024 LCA + PERM pipeline
+    python run_pipeline.py --year 2025 --download   # Download & run FY 2025 LCA + PERM pipeline
+    python run_pipeline.py --year all --download    # Download & run FY 2024, FY 2025, and FY 2026 (LCA + PERM) + all 7 charts
 """
 
 from __future__ import annotations
@@ -27,13 +27,14 @@ OFLC_FILE: tuple[str, str, str] = (
     "https://flag.dol.gov/sites/default/files/wages/OFLC_Wages_2026-27.zip",
 )
 
-# Maps fiscal year -> list of (subdir_under_data, filename, url)
+# Maps fiscal year -> list of (subdir_under_data, filename, url) for both LCA and PERM
 FY_FILES: dict[int, list[tuple[str, str, str]]] = {
     2024: [
         ("fy2024", f"LCA_Disclosure_Data_FY2024_Q{q}.xlsx", f"https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2024_Q{q}.xlsx")
         for q in (1, 2, 3, 4)
     ] + [
         ("fy2024", "LCA_Worksites_FY2024_Q4.xlsx", "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Worksites_FY2024_Q4.xlsx"),
+        ("fy2024", "PERM_Disclosure_Data_FY2024_Q4.xlsx", "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/PERM_Disclosure_Data_FY2024_Q4.xlsx"),
     ],
     2025: [
         ("fy2025", f"LCA_Disclosure_Data_FY2025_Q{q}.xlsx", f"https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Disclosure_Data_FY2025_Q{q}.xlsx")
@@ -42,10 +43,10 @@ FY_FILES: dict[int, list[tuple[str, str, str]]] = {
         ("fy2025", "LCA_Worksites_FY2025_Q4.xlsx", "https://www.dol.gov/sites/dolgov/files/ETA/oflc/pdfs/LCA_Worksites_FY2025_Q4.xlsx"),
     ],
     2026: [
-        ("", f"LCA_Disclosure_Data_FY2026_Q{q}.xlsx", f"https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q{q}.xlsx")
+        ("fy2026", f"LCA_Disclosure_Data_FY2026_Q{q}.xlsx", f"https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q{q}.xlsx")
         for q in (1, 2, 3, 4)
     ] + [
-        ("", "LCA_Worksites_FY2026_Q4.xlsx", "https://www.dol.gov/media/LCA_Worksites_FY2026_Q4.xlsx"),
+        ("fy2026", "LCA_Worksites_FY2026_Q4.xlsx", "https://www.dol.gov/media/LCA_Worksites_FY2026_Q4.xlsx"),
     ],
 }
 
@@ -125,7 +126,7 @@ def run_step(py: Path, script: str, extra_args: list[str] | None = None) -> None
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Build the H-1B LCA SQLite database and run prevailing wage impact analyses."
+        description="Build the unified H-1B LCA + PERM SQLite database and generate all charts."
     )
     parser.add_argument(
         "--year",
@@ -136,12 +137,11 @@ def main() -> None:
     parser.add_argument(
         "--download",
         action="store_true",
-        help="Download official DOL files for the selected year(s) into data/ first.",
+        help="Download official DOL LCA + PERM + OFLC wage files for the selected year(s) into data/ first.",
     )
     args = parser.parse_args()
 
-    # Order 2026 first when running all so init_db() initializes base tables cleanly
-    years = [2026, 2024, 2025] if args.year == "all" else [int(args.year)]
+    years = [2024, 2025, 2026] if args.year == "all" else [int(args.year)]
 
     if args.download:
         download_missing_files(years)
@@ -149,27 +149,29 @@ def main() -> None:
 
     py = ensure_venv()
 
+    # 1. Ingest & evaluate LCA for each selected fiscal year
+    for fy in years:
+        run_step(py, "pipeline/ingest_lca.py", ["--year", str(fy)])
+        run_step(py, "pipeline/evaluate_wages.py", ["--year", str(fy)])
+        run_step(py, "pipeline/build_individuals.py", ["--year", str(fy)])
+
+    # 2. Ingest & evaluate FY 2024 PERM (latest full year with citizenship, visa class, and wage level)
+    if 2024 in years:
+        run_step(py, "pipeline/ingest_perm.py", ["--year", "2024"])
+
+    # 3. Generate charts & summary reports
     if 2026 in years:
-        for script in [
-            "pipeline/ingest_data.py",
-            "pipeline/evaluate_wages.py",
-            "pipeline/build_individuals_2029.py",
-            "analysis/generate_charts.py",
-            "analysis/analyze_2029_quartiles.py",
-            "analysis/employer_occupation_analysis.py",
-        ]:
-            run_step(py, script)
+        run_step(py, "analysis/generate_charts.py")
+        run_step(py, "analysis/analyze_2029_quartiles.py")
+        run_step(py, "analysis/employer_occupation_analysis.py")
 
-    for fy in (2024, 2025):
-        if fy in years:
-            run_step(py, "pipeline/ingest_fy.py", ["--year", str(fy)])
-            run_step(py, "pipeline/build_individuals_fy.py", ["--year", str(fy)])
-
-    if 2024 in years or 2025 in years:
-        run_step(py, "analysis/analyze_multi_year.py")
+    run_step(py, "analysis/analyze_multi_year.py")
+    if 2024 in years:
+        run_step(py, "analysis/analyze_perm_backlog.py")
 
     print("\n" + "=" * 80)
-    print("DONE! Local SQLite database built at: data/lca_analysis.db")
+    print("DONE! Unified SQLite database built at: data/lca_analysis.db")
+    print("Charts regenerated in: charts/")
     print("Run your own verification queries from: SQL_QUERIES.md")
     print("=" * 80)
 

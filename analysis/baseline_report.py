@@ -17,7 +17,7 @@ def run_report() -> None:
         print("1. FY 2026 CERTIFIED H-1B DATASET FUNNEL")
         print("=" * 84)
         tot = conn.execute(
-            "SELECT COUNT(*) AS cases, SUM(total_worker_positions) AS workers FROM lca_evaluation"
+            "SELECT COUNT(*) AS cases, SUM(total_worker_positions) AS workers FROM lca_evaluation WHERE fiscal_year = 2026"
         ).fetchone()
         tot_c, tot_w = tot["cases"], tot["workers"]
         print(f"{'Category':28s} | {'Cases':>10s} | {'% Cases':>7s} | {'Workers':>11s} | {'% Workers':>9s}")
@@ -26,6 +26,7 @@ def run_report() -> None:
             """
             SELECT eval_status, COUNT(*) AS cases, SUM(total_worker_positions) AS workers
             FROM lca_evaluation
+            WHERE fiscal_year = 2026
             GROUP BY eval_status
             ORDER BY workers DESC
             """
@@ -53,7 +54,7 @@ def run_report() -> None:
                 SUM(CASE WHEN fails_secondary_only = 1 THEN 1 ELSE 0 END) AS fail_sec_cases,
                 SUM(CASE WHEN fails_secondary_only = 1 THEN total_worker_positions ELSE 0 END) AS fail_sec_workers
             FROM lca_evaluation
-            WHERE eval_status = 'evaluated'
+            WHERE fiscal_year = 2026 AND eval_status = 'evaluated'
             """
         ).fetchone()
         ec, ew = hl["eval_cases"], hl["eval_workers"]
@@ -93,7 +94,7 @@ def run_report() -> None:
                 AVG(CASE WHEN e.fails_any_worksite = 1 THEN e.max_wage_gap_annual END) AS avg_gap
             FROM lca_evaluation e
             JOIN lca_cases c ON c.case_number = e.case_number
-            WHERE e.eval_status = 'evaluated'
+            WHERE e.fiscal_year = 2026 AND e.eval_status = 'evaluated'
             GROUP BY c.primary_pw_wage_level
             ORDER BY CASE c.primary_pw_wage_level WHEN 'I' THEN 1 WHEN 'II' THEN 2 WHEN 'III' THEN 3 WHEN 'IV' THEN 4 ELSE 5 END
             """
@@ -127,7 +128,7 @@ def run_report() -> None:
                     SUM(CASE WHEN e.fails_any_worksite = 1 THEN c.{col} ELSE 0 END) AS fail_w
                 FROM lca_evaluation e
                 JOIN lca_cases c ON c.case_number = e.case_number
-                WHERE e.eval_status = 'evaluated'
+                WHERE e.fiscal_year = 2026 AND e.eval_status = 'evaluated'
                 """
             ).fetchone()
             ev_w = r["eval_w"] or 0
@@ -148,7 +149,7 @@ def run_report() -> None:
                 SUM(CASE WHEN w.eval_wage_annual < w.new_required_floor_annual
                           AND (w.new_required_floor_annual - w.eval_wage_annual) <= 10.0 THEN 1 ELSE 0 END) AS within_10_usd
             FROM lca_worksites w
-            WHERE w.floor_lookup_status = 'matched'
+            WHERE w.fiscal_year = 2026 AND w.floor_lookup_status = 'matched'
             """
         ).fetchone()
         print(f"  Matched worksites: {sens['ws_total']:,}")
@@ -177,7 +178,7 @@ def run_report() -> None:
                 JOIN lca_worksites w ON w.case_number = c.case_number
                 WHERE c.case_number IN (
                     SELECT e2.case_number FROM lca_evaluation e2
-                    WHERE {where_clause.replace('e.', 'e2.')}
+                    WHERE e2.fiscal_year = 2026 AND {where_clause.replace('e.', 'e2.')}
                     LIMIT 3
                 )
                 ORDER BY c.case_number, w.worksite_seq

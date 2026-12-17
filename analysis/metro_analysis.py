@@ -70,7 +70,8 @@ def main() -> None:
                 FROM lca_evaluation e
                 JOIN lca_cases c ON c.case_number = e.case_number
                 JOIN lca_worksites pw ON pw.case_number = e.case_number AND pw.is_primary = 1
-                WHERE e.eval_status = 'evaluated'
+                WHERE e.fiscal_year = 2026
+                  AND e.eval_status = 'evaluated'
                   AND pw.area_code IN ({ph})
                 """,
                 codes,
@@ -86,7 +87,8 @@ def main() -> None:
                 FROM lca_evaluation e
                 JOIN lca_worksites pw ON pw.case_number = e.case_number AND pw.is_primary = 1
                 JOIN lca_worksites w ON w.case_number = e.case_number
-                WHERE e.eval_status = 'evaluated'
+                WHERE e.fiscal_year = 2026
+                  AND e.eval_status = 'evaluated'
                   AND e.fails_any_worksite = 1
                   AND pw.area_code IN ({ph})
                   AND w.fails_new_floor = 1
@@ -123,7 +125,8 @@ def main() -> None:
                     SUM(CASE WHEN e.eval_status = 'excluded_non_oews' THEN e.total_worker_positions ELSE 0 END) AS non_oews_w
                 FROM lca_evaluation e
                 JOIN lca_worksites pw ON pw.case_number = e.case_number AND pw.is_primary = 1
-                WHERE pw.area_code IN ({ph})
+                WHERE e.fiscal_year = 2026
+                  AND pw.area_code IN ({ph})
                 """,
                 codes,
             ).fetchone()

@@ -21,22 +21,23 @@ GRID_COLOR = "#E2E8F0"
 
 
 def get_quartile_stats(conn: sqlite3.Connection, where_clause: str) -> tuple[int, int, list[dict]]:
-    tot = conn.execute(f"SELECT COUNT(*) FROM lca_individuals_2029 WHERE {where_clause}").fetchone()[0]
+    tot = conn.execute(f"SELECT COUNT(*) FROM lca_individuals WHERE fiscal_year = 2026 AND ({where_clause})").fetchone()[0]
     fail = conn.execute(
-        f"SELECT COUNT(*) FROM lca_individuals_2029 WHERE {where_clause} AND fails_2029_with_3pct_merit = 1"
+        f"SELECT COUNT(*) FROM lca_individuals WHERE fiscal_year = 2026 AND ({where_clause}) AND fails_renewal_3pct_merit = 1"
     ).fetchone()[0]
 
     rows = conn.execute(
         f"""
         WITH ranked AS (
             SELECT
-                total_raise_pct_2029,
-                annual_cagr_pct_2029,
-                ROUND(floor_2029_annual - (eval_base_wage_2026 * 1.092727), 2) AS gap_after_3pct_merit,
-                NTILE(4) OVER (ORDER BY total_raise_pct_2029) AS quartile
-            FROM lca_individuals_2029
-            WHERE {where_clause}
-              AND fails_2029_with_3pct_merit = 1
+                total_raise_pct_needed AS total_raise_pct_2029,
+                annual_cagr_pct_needed AS annual_cagr_pct_2029,
+                dollar_gap_after_3pct AS gap_after_3pct_merit,
+                NTILE(4) OVER (ORDER BY total_raise_pct_needed) AS quartile
+            FROM lca_individuals
+            WHERE fiscal_year = 2026
+              AND ({where_clause})
+              AND fails_renewal_3pct_merit = 1
         )
         SELECT
             quartile,
@@ -59,13 +60,14 @@ def get_quartile_stats(conn: sqlite3.Connection, where_clause: str) -> tuple[int
         f"""
         WITH ranked AS (
             SELECT
-                total_raise_pct_2029,
-                annual_cagr_pct_2029,
-                ROUND(floor_2029_annual - (eval_base_wage_2026 * 1.092727), 2) AS gap_after_3pct_merit,
-                NTILE(4) OVER (ORDER BY total_raise_pct_2029) AS quartile
-            FROM lca_individuals_2029
-            WHERE {where_clause}
-              AND fails_2029_with_3pct_merit = 1
+                total_raise_pct_needed AS total_raise_pct_2029,
+                annual_cagr_pct_needed AS annual_cagr_pct_2029,
+                dollar_gap_after_3pct AS gap_after_3pct_merit,
+                NTILE(4) OVER (ORDER BY total_raise_pct_needed) AS quartile
+            FROM lca_individuals
+            WHERE fiscal_year = 2026
+              AND ({where_clause})
+              AND fails_renewal_3pct_merit = 1
         ),
         numbered AS (
             SELECT

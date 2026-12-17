@@ -109,7 +109,7 @@ def clean_soc_title(raw_title: str) -> str:
 
 def query_employers(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], int, float]:
     overall = conn.execute(
-        "SELECT COUNT(*) AS n, AVG(fails_2029_with_3pct_merit) * 100.0 AS pct FROM lca_individuals_2029"
+        "SELECT COUNT(*) AS n, AVG(fails_renewal_3pct_merit) * 100.0 AS pct FROM lca_individuals WHERE fiscal_year = 2026"
     ).fetchone()
     rows = conn.execute(
         """
@@ -117,11 +117,12 @@ def query_employers(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], i
             UPPER(TRIM(employer_name)) AS emp_key,
             MAX(employer_name) AS sample_name,
             COUNT(*) AS workers,
-            SUM(fails_2029_with_3pct_merit) AS failing,
-            AVG(fails_2029_with_3pct_merit) * 100.0 AS fail_pct,
+            SUM(fails_renewal_3pct_merit) AS failing,
+            AVG(fails_renewal_3pct_merit) * 100.0 AS fail_pct,
             AVG(has_wage_to) * 100.0 AS ranged_pct
-        FROM lca_individuals_2029
-        WHERE employer_name IS NOT NULL AND TRIM(employer_name) != ''
+        FROM lca_individuals
+        WHERE fiscal_year = 2026
+          AND employer_name IS NOT NULL AND TRIM(employer_name) != ''
         GROUP BY UPPER(TRIM(employer_name))
         HAVING COUNT(*) >= ?
         ORDER BY fail_pct DESC, workers DESC
@@ -146,7 +147,7 @@ def query_employers(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], i
 
 def query_occupations(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], int, float]:
     overall = conn.execute(
-        "SELECT COUNT(*) AS n, AVG(fails_2029_with_3pct_merit) * 100.0 AS pct FROM lca_individuals_2029"
+        "SELECT COUNT(*) AS n, AVG(fails_renewal_3pct_merit) * 100.0 AS pct FROM lca_individuals WHERE fiscal_year = 2026"
     ).fetchone()
     rows = conn.execute(
         """
@@ -155,10 +156,11 @@ def query_occupations(conn: sqlite3.Connection) -> tuple[list[dict], list[dict],
             UPPER(TRIM(soc_title)) AS title_key,
             MAX(soc_title) AS sample_title,
             COUNT(*) AS workers,
-            SUM(fails_2029_with_3pct_merit) AS failing,
-            AVG(fails_2029_with_3pct_merit) * 100.0 AS fail_pct
-        FROM lca_individuals_2029
-        WHERE soc_code IS NOT NULL AND soc_title IS NOT NULL
+            SUM(fails_renewal_3pct_merit) AS failing,
+            AVG(fails_renewal_3pct_merit) * 100.0 AS fail_pct
+        FROM lca_individuals
+        WHERE fiscal_year = 2026
+          AND soc_code IS NOT NULL AND soc_title IS NOT NULL
         GROUP BY soc_code, UPPER(TRIM(soc_title))
         HAVING COUNT(*) >= ?
         ORDER BY fail_pct DESC, workers DESC
