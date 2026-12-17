@@ -1,10 +1,16 @@
 # H-1B LCA Prevailing Wage Impact Analysis (2027–2029)
 
+# H-1B & PERM Prevailing Wage Impact Analysis (2027–2029)
+
 A reproducible SQLite data pipeline and validation repository measuring how many **FY 2026 Certified H-1B Labor Condition Applications (LCAs)** would fail under the U.S. Department of Labor's **February 9, 2027** prevailing wage overhaul (`91 FR 82032`, RIN `1205-AC30`) — and how much base-salary growth workers need over the next 3 years to clear their **2029 H-1B renewal**.
+A reproducible SQLite data pipeline and validation repository measuring how many **FY 2024–FY 2026 Certified H-1B Labor Condition Applications (LCAs)** and **FY 2024 Certified PERM green-card applications** fail under the U.S. Department of Labor's **February 9, 2027** prevailing wage overhaul (`91 FR 82032`, RIN `1205-AC30`).
 
 ![2029 H-1B Wage Gap by Shortfall Quartile](charts/03_2029_quartiles_3pct_merit.png)
+Across **1,050,020** clean individual H-1B renewals spanning three consecutive fiscal years (**2027, 2028, and 2029 renewal waves**), **58.3%–63.1%** fail under a conservative `WAGE_TO` model — and **67.0%–70.3%** fail among exact-salary filings.
 
 ---
+
+![Multi-Year H-1B Renewal Wave Comparison](charts/06_multi_year_renewal_comparison.png)
 
 ## Headline Findings (FY 2026 Clean Individual H-1B Cohort)
 
@@ -27,19 +33,46 @@ From **492,941** Certified FY 2026 H-1B LCAs, we isolate **360,301** clean indiv
 
 ## Multi-Year Renewal Waves: FY 2024 → 2027, FY 2025 → 2028, and FY 2026 → 2029
 
+## Most Imminent Impact: The 2027 Renewal Cliff (FY 2024 Filings)
+
 Extending the exact same clean-cohort methodology across **three full DOL fiscal years** (**1,050,020** clean individual H-1B filings expiring on or after February 9, 2027) shows the shortfall is not a one-year artifact — it hits all three consecutive renewal waves:
+The earliest wave hits workers whose 3-year H-1B approvals from **FY 2024** expire on or after **February 9, 2027** (**302,811** clean individual workers; **84,424** pure extensions):
 
 ![Multi-Year H-1B Renewal Wave Comparison](charts/06_multi_year_renewal_comparison.png)
 
-| Renewal Wave | Clean Individuals | All (`+3%/yr`, `WAGE_TO`) | All (`+5%/yr`, `WAGE_TO`) | Pure Extensions (`+3%/yr`) | Exact-Salary Only (`+3%/yr`) | All (`+3%/yr`, `WAGE_FROM`) |
-|---|---:|---:|---:|---:|---:|---:|
-| **FY 2024 → 2027** (`end_date >= 2027-02-09`) | 302,811 | **58.75%** | 48.29% | **50.47%** (`n=84,424`) | **67.36%** | **73.63%** |
-| **FY 2025 → 2028** (`end_date >= 2027-02-09`) | 386,917 | **58.27%** | 46.78% | **51.67%** (`n=103,076`) | **67.01%** | **73.41%** |
-| **FY 2026 → 2029** (All clean filings) | 360,292 | **63.05%** | 52.41% | **59.91%** (`n=93,063`) | **70.34%** | **75.67%** |
+- **No future inflation guesswork required:** Compounding FY 2024 base salaries forward 3 years at **+3%/yr (+9.3%)** and comparing directly against the **official 2026–27 OFLC wage tables** (`+1` level shift):
+  - **58.75%** of all FY 2024 → 2027 renewals (**67.36%** of exact-salary filings; **73.63%** at `WAGE_FROM`) fail the 2027 floor.
+  - **50.47%** of pure extensions (`CONTINUED_EMPLOYMENT`) fail at `WAGE_TO` (**66.2%** at `WAGE_FROM`).
+- **Early-filing escape window closes after August 9, 2027:** Because employers can file H-1B extensions up to 6 months before expiration, workers expiring between Feb 9 and Aug 9, 2027 may try to file *before* February 9, 2027 to kick the can down the road by 3 years. Workers expiring **after August 9, 2027** legally cannot file early — and **61.55%** of that unavoidable FY 2024 cohort fail even after 3%/yr raises.
+
+| Renewal Wave                                           | Clean Individuals | All (`+3%/yr`, `WAGE_TO`) | All (`+5%/yr`, `WAGE_TO`) |     Pure Extensions (`+3%/yr`) | Exact-Salary Only (`+3%/yr`) | All (`+3%/yr`, `WAGE_FROM`) |
+| ------------------------------------------------------ | ----------------: | ----------------------------: | ----------------------------: | -------------------------------: | -----------------------------: | ------------------------------: |
+| **FY 2024 → 2027** (`end_date >= 2027-02-09`) |           302,811 |              **58.75%** |                        48.29% |  **50.47%** (`n=84,424`) |               **67.36%** |                **73.63%** |
+| **FY 2025 → 2028** (`end_date >= 2027-02-09`) |           386,917 |              **58.27%** |                        46.78% | **51.67%** (`n=103,076`) |               **67.01%** |                **73.41%** |
+| **FY 2026 → 2029** (All clean filings)          |           360,292 |              **63.05%** |                        52.41% |  **59.91%** (`n=93,063`) |               **70.34%** |                **75.67%** |
 
 - **FY 2024 → 2027 requires zero future inflation projection:** 2024 base salaries are compounded `+3%/yr` for 3 years (`× 1.0927`) and compared directly against the **official 2026–27 OFLC wage tables** (`+1` level shift). Even among the FY 2024 workers expiring after **August 9, 2027** (who legally cannot beat the Feb 9 deadline via the 6-month early-filing window), **61.55%** fail at `WAGE_TO`.
 - **FY 2025 → 2028:** Compounds 2025 base salaries `+3%/yr` for 3 years against the 2026–27 wage tables plus 1 year of 3% wage-floor inflation (`58.27%` fail; even against *uninflated* 2026–27 tables, `52.59%` fail, and `61.27%` of exact-salary filings fail).
 - **FY 2025 Q4 data-quality fix:** DOL's `LCA_Worksites_FY2025_Q4.xlsx` omits `WORKSITE_COUNTY` on 137,609 Q4 rows while preserving 5-digit ZIP codes; [ingest_lca.py](pipeline/ingest_lca.py) deterministically backfills missing areas via `(state, zip5)` from matched Q1–Q3 worksites, reducing unmatched FY 2025 worksites from 18.43% to **0.45%**.
+
+---
+
+## How Big a Raise Is Needed? (FY 2026 → 2029 Shortfall Quartiles)
+
+![2029 H-1B Wage Gap by Shortfall Quartile](charts/03_2029_quartiles_3pct_merit.png)
+
+From **492,941** Certified FY 2026 H-1B LCAs, isolating **360,292** clean individual workers (**93,063** pure extensions):
+
+- Even assuming every worker receives a flat **3%/yr merit raise (2026 → 2029)**, **63.05%** of all individual workers (**59.91%** of pure extensions) fail the projected 2029 prevailing wage floor.
+- Even with **5%/yr raises every year for 3 years (+15.8%)**, **52.41%** of all individuals (**47.13%** of pure extensions) still fail.
+- Dividing the failing workers into 4 equal quartiles (25% each, smallest gap → largest gap):
+
+| Shortfall Quartile (25% of failing each) |  All Failing Individuals (`n = 227,174`) |   Failing Pure Extensions (`n = 55,758`) |
+| ---------------------------------------- | -----------------------------------------: | -----------------------------------------: |
+| **Q1** (Smallest gap)              |  **14.1%** total (**4.5%/yr**) |  **13.2%** total (**4.2%/yr**) |
+| **Q2** (Moderate gap)              |  **23.1%** total (**7.2%/yr**) |  **20.4%** total (**6.4%/yr**) |
+| **Q3** (Large gap)                 |  **31.2%** total (**9.5%/yr**) |  **27.7%** total (**8.5%/yr**) |
+| **Q4** (Largest gap)               | **41.5%** total (**12.3%/yr**) | **37.1%** total (**11.1%/yr**) |
 
 ---
 
@@ -51,16 +84,21 @@ Evaluating **68,115** clean OEWS-leveled FY 2024 Certified/Certified-Expired PER
 
 ![FY 2024 PERM Green-Card Queue Impact](charts/07_perm_backlog_2027_impact.png)
 
-| Cohort (`perm_cases`, FY 2024) | Workers | Flat (0%) | **+3%/yr (`WAGE_TO`)** | +5%/yr (`WAGE_TO`) | **+3%/yr (`WAGE_FROM`)** |
-|---|---:|---:|---:|---:|---:|
-| **All Clean OEWS PERM (FY 2024)** | 68,115 | 74.12% | **64.16%** | 57.03% | **78.58%** |
-| **India H-1B (EB-2/EB-3 Queue)** | 28,493 | 72.59% | **62.35%** | 54.85% | **81.55%** |
-| **China H-1B (EB-2/EB-3 Queue)** | 5,150 | 54.80% | **44.93%** | 37.53% | **69.75%** |
-| **India + China H-1B Combined** | 33,643 | 69.87% | **59.69%** | 52.20% | **79.74%** |
-| └─ **Exact-Salary Only** (no `WAGE_TO`) | 18,142 | 87.12% | **80.70%** | 74.57% | **80.70%** |
-| └─ **Level IV Only** (43.4% of queue) | 14,612 | 76.69% | **65.90%** | 57.99% | **87.50%** |
+| Cohort (`perm_cases`, FY 2024)                  | Workers | Flat (0%) | **+3%/yr (`WAGE_TO`)** | +5%/yr (`WAGE_TO`) | **+3%/yr (`WAGE_FROM`)** |
+| ------------------------------------------------- | ------: | --------: | -----------------------------: | -------------------: | -------------------------------: |
+| **All Clean OEWS PERM (FY 2024)**           |  68,115 |    74.12% |               **64.16%** |               57.03% |                 **78.58%** |
+| **India H-1B (EB-2/EB-3 Queue)**            |  28,493 |    72.59% |               **62.35%** |               54.85% |                 **81.55%** |
+| **China H-1B (EB-2/EB-3 Queue)**            |   5,150 |    54.80% |               **44.93%** |               37.53% |                 **69.75%** |
+| **India + China H-1B Combined**             |  33,643 |    69.87% |               **59.69%** |               52.20% |                 **79.74%** |
+| └─ **Exact-Salary Only** (no `WAGE_TO`) |  18,142 |    87.12% |               **80.70%** |               74.57% |                 **80.70%** |
+| └─ **Level IV Only** (43.4% of queue)     |  14,612 |    76.69% |               **65.90%** |               57.99% |                 **87.50%** |
 
 *Caveat:* PERM `WAGE_OFFER_FROM` is legally the prospective wage offered upon green-card approval (often pegged to the prevailing wage floor at filing) rather than guaranteed current W-2 base pay, and `COUNTRY_OF_CITIZENSHIP` is a close proxy for USCIS country-of-birth chargeability.
+*Visa Bulletin & DOL Transparency Note:*
+
+- **Why India and China are both exposed (December 2026 Visa Bulletin):** India's Final Action Dates are **Nov 1, 2013 (EB-2)** and **Jan 22, 2014 (EB-3)** (~13-year wait — requiring 4+ consecutive H-1B renewals), while China's are **Oct 1, 2021 (EB-2)** and **Jan 22, 2022 (EB-3)** (~5-year wait — still requiring at least one H-1B renewal before becoming current).
+- **DOL FY 2025+ PERM Data Blocker:** Starting in FY 2025 (with DOL's migration to the FLAG ETA-9089 system), DOL stopped publishing `COUNTRY_OF_CITIZENSHIP`, `CLASS_OF_ADMISSION`, and `PW_SKILL_LEVEL` in the public PERM Q4 disclosure spreadsheets. That prevents extending this exact nationality-and-level PERM analysis to FY 2025 or FY 2026 without speculative extrapolation, which we intentionally avoid.
+- **Offered Wage Caveat:** PERM `WAGE_OFFER_FROM` is legally the prospective wage offered upon green-card approval (often pegged to the prevailing wage floor at filing) rather than guaranteed current W-2 base pay, and `COUNTRY_OF_CITIZENSHIP` is a close proxy for USCIS country-of-birth chargeability.
 
 ---
 
@@ -187,10 +225,14 @@ Once `data/lca_analysis.db` is built:
 - **Run additional Python reports:**
   - `python analysis/analyze_2029_quartiles.py` — FY 2026 → 2029 4-quartile breakdown & chart (`03`)
   - `python analysis/employer_occupation_analysis.py` — Highest & lowest failure-rate employers and occupations (`04`, `05`)
+- **Run additional Python reports (all support `--year 2024|2025|2026`):**
+  - `python analysis/analyze_quartiles.py --year 2026` — 4-quartile shortfall breakdown & chart (`2024`, `2025`, or `2026`)
+  - `python analysis/employer_occupation_analysis.py --year 2026` — Highest & lowest failure-rate employers and occupations (`2024`, `2025`, `2026`, or `all`)
   - `python analysis/analyze_multi_year.py` — Multi-year renewal wave comparison across FY 2024, FY 2025, and FY 2026 (`06`)
   - `python analysis/analyze_perm_backlog.py` — FY 2024 PERM green-card queue impact for India & China H-1B (`07`)
   - `python analysis/generate_charts.py` — Full-cohort raise distribution & stress-test charts (`01`, `02`)
   - `python analysis/metro_analysis.py` — Metro-area failure rates (NYC, Bay Area, DFW, Austin, DC, Philadelphia)
+  - `python analysis/metro_analysis.py --year 2026` — Metro-area failure rates (NYC, Bay Area, DFW, Austin, DC, Philadelphia)
   - `python analysis/baseline_report.py` — Full FY 2026 all-worker baseline & multi-worksite audit
 
 ---
@@ -198,6 +240,7 @@ Once `data/lca_analysis.db` is built:
 ## Unified SQLite Schema (`data/lca_analysis.db`)
 
 All fiscal years live in a single normalized 7-table schema keyed by `fiscal_year`:
+
 - `oflc_geographies`, `oflc_wages` — Official OFLC 2026–27 county/metro and wage-level tables
 - `lca_cases`, `lca_worksites`, `lca_evaluation` — Certified H-1B LCAs across FY 2024, FY 2025, and FY 2026
 - `lca_individuals` — Clean single-worker, full-time, OEWS, single-metro renewal cohorts (`fiscal_year` = 2024, 2025, 2026)
@@ -221,6 +264,7 @@ All fiscal years live in a single normalized 7-table schema keyed by `fiscal_yea
 │   └── ingest_perm.py         # PERM disclosure ingestion & evaluation (--year 2024)
 ├── analysis/                  # Reporting and charting scripts
 │   ├── analyze_2029_quartiles.py
+│   ├── analyze_quartiles.py   # Generalized 4-quartile analysis (--year 2024|2025|2026)
 │   ├── analyze_multi_year.py
 │   ├── analyze_perm_backlog.py
 │   ├── employer_occupation_analysis.py

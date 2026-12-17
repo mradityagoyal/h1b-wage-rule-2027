@@ -144,6 +144,7 @@ def ingest_perm_year(year: int) -> None:
         with conn:
             conn.execute("DELETE FROM perm_cases WHERE fiscal_year = ?", (year,))
 
+        print(f"  Reading {perm_path.name} ...", flush=True)
         wb = CalamineWorkbook.from_path(str(perm_path))
         rows_iter = iter(wb.get_sheet_by_name(wb.sheet_names[0]).to_python())
         hdr = [norm_str(c) for c in next(rows_iter)]
@@ -228,6 +229,7 @@ def ingest_perm_year(year: int) -> None:
                 with conn:
                     conn.executemany(insert_sql, batch)
                 batch.clear()
+                print(f"    ... {loaded:,} PERM cases loaded ({time.time() - t0:.1f}s)", flush=True)
 
         if batch:
             with conn:

@@ -353,6 +353,8 @@ def ingest_year(year: int) -> None:
             """
             for path in lca_files:
                 q_label = path.stem.split("_")[-1]
+                t_file = time.time()
+                print(f"  Reading {path.name} ...", flush=True)
                 wb = CalamineWorkbook.from_path(str(path))
                 rows_iter = iter(wb.get_sheet_by_name(wb.sheet_names[0]).to_python())
                 header = [norm_str(c) for c in next(rows_iter)]
@@ -412,14 +414,18 @@ def ingest_year(year: int) -> None:
                     if len(batch) >= 20_000:
                         conn.executemany(insert_case_sql, batch)
                         batch.clear()
-                print(f"  {path.name}: loaded {q_loaded:,} Certified H-1B cases")
+                    if q_loaded % 50_000 == 0:
+                        print(f"    ... {q_loaded:,} Certified H-1B cases ({time.time() - t_file:.1f}s)", flush=True)
+                print(f"  {path.name}: loaded {q_loaded:,} Certified H-1B cases ({time.time() - t_file:.1f}s)", flush=True)
 
             if batch:
                 conn.executemany(insert_case_sql, batch)
                 batch.clear()
-            print(f"Loaded FY {year} lca_cases: {len(loaded_cases):,} rows")
+            print(f"Loaded FY {year} lca_cases: {len(loaded_cases):,} rows", flush=True)
 
             # Load worksites
+            t_ws = time.time()
+            print(f"  Reading {ws_path.name} ...", flush=True)
             wb = CalamineWorkbook.from_path(str(ws_path))
             rows_iter = iter(wb.get_sheet_by_name(wb.sheet_names[0]).to_python())
             header = [norm_str(c) for c in next(rows_iter)]
@@ -474,11 +480,14 @@ def ingest_year(year: int) -> None:
                 if len(ws_batch) >= 25_000:
                     conn.executemany(insert_ws_sql, ws_batch)
                     ws_batch.clear()
+                if ws_total % 150_000 == 0:
+                    print(f"    ... {ws_total:,} worksites loaded ({time.time() - t_ws:.1f}s)", flush=True)
 
             if ws_batch:
                 conn.executemany(insert_ws_sql, ws_batch)
                 ws_batch.clear()
 
+            print(f"  Running (state, zip5) backfill for blank counties in FY {year} ...", flush=True)
             backfill_zip_for_year(conn, year)
 
         print(f"Loaded FY {year} lca_worksites: {ws_total:,} rows across {len(seq_counter):,} cases")

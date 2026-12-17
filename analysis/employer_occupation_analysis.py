@@ -8,6 +8,7 @@ Generates:
 
 from __future__ import annotations
 
+import argparse
 import re
 import sqlite3
 from pathlib import Path
@@ -107,12 +108,21 @@ def clean_soc_title(raw_title: str) -> str:
     return s
 
 
-def query_employers(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], int, float]:
+def year_where(year_arg: str) -> tuple[str, str]:
+    if year_arg == "all":
+        return "(fiscal_year = 2026 OR renews_after_feb2027 = 1)", "FY 2024–2026"
+    y = int(year_arg)
+    if y == 2026:
+        return "fiscal_year = 2026", "FY 2026"
+    return f"fiscal_year = {y} AND renews_after_feb2027 = 1", f"FY {y}"
+
+
+def query_employers(conn: sqlite3.Connection, scope_sql: str) -> tuple[list[dict], list[dict], int, float]:
     overall = conn.execute(
-        "SELECT COUNT(*) AS n, AVG(fails_renewal_3pct_merit) * 100.0 AS pct FROM lca_individuals WHERE fiscal_year = 2026"
+        f"SELECT COUNT(*) AS n, AVG(fails_renewal_3pct_merit) * 100.0 AS pct FROM lca_individuals WHERE {scope_sql}"
     ).fetchone()
     rows = conn.execute(
-        """
+        f"""
         SELECT
             UPPER(TRIM(employer_name)) AS emp_key,
             MAX(employer_name) AS sample_name,
@@ -121,7 +131,7 @@ def query_employers(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], i
             AVG(fails_renewal_3pct_merit) * 100.0 AS fail_pct,
             AVG(has_wage_to) * 100.0 AS ranged_pct
         FROM lca_individuals
-        WHERE fiscal_year = 2026
+        WHERE {scope_sql}
           AND employer_name IS NOT NULL AND TRIM(employer_name) != ''
         GROUP BY UPPER(TRIM(employer_name))
         HAVING COUNT(*) >= ?
@@ -145,12 +155,12 @@ def query_employers(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], i
     return highest, lowest, len(items), overall["pct"]
 
 
-def query_occupations(conn: sqlite3.Connection) -> tuple[list[dict], list[dict], int, float]:
+def query_occupations(conn: sqlite3.Connection, scope_sql: str) -> tuple[list[dict], list[dict], int, float]:
     overall = conn.execute(
-        "SELECT COUNT(*) AS n, AVG(fails_renewal_3pct_merit) * 100.0 AS pct FROM lca_individuals WHERE fiscal_year = 2026"
+        f"SELECT COUNT(*) AS n, AVG(fails_renewal_3pct_merit) * 100.0 AS pct FROM lca_individuals WHERE {scope_sql}"
     ).fetchone()
     rows = conn.execute(
-        """
+        f"""
         SELECT
             soc_code,
             UPPER(TRIM(soc_title)) AS title_key,
@@ -159,7 +169,7 @@ def query_occupations(conn: sqlite3.Connection) -> tuple[list[dict], list[dict],
             SUM(fails_renewal_3pct_merit) AS failing,
             AVG(fails_renewal_3pct_merit) * 100.0 AS fail_pct
         FROM lca_individuals
-        WHERE fiscal_year = 2026
+        WHERE {scope_sql}
           AND soc_code IS NOT NULL AND soc_title IS NOT NULL
         GROUP BY soc_code, UPPER(TRIM(soc_title))
         HAVING COUNT(*) >= ?
@@ -287,27 +297,32 @@ def print_table(title: str, rows: list[dict], show_ranged: bool = False) -> None
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Analyze employer and occupation prevailing wage failure rates.")
+    parser.add_argument("--year", choices=["2024", "2025", "2026", "all"], default="2026")
+    args = parser.parse_args()
+    scope_sql, yr_label = year_where(args.year)
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
-        emp_hi, emp_lo, emp_total, overall_pct = query_employers(conn)
-        occ_hi, occ_lo, occ_total, _ = query_occupations(conn)
+        emp_hi, emp_lo, emp_total, overall_pct = query_employers(conn, scope_sql)
+        occ_hi, occ_lo, occ_total, _ = query_occupations(conn, scope_sql)
 
-        print_table(f"TOP {TOP_K} HIGHEST FAILURE-RATE EMPLOYERS (n >= {EMPLOYER_MIN_N}, {emp_total} qualifying)", emp_hi, show_ranged=True)
-        print_table(f"TOP {TOP_K} LOWEST FAILURE-RATE EMPLOYERS (n >= {EMPLOYER_MIN_N}, {emp_total} qualifying)", emp_lo, show_ranged=True)
-        print_table(f"TOP {TOP_K} HIGHEST FAILURE-RATE OCCUPATIONS (n >= {OCCUPATION_MIN_N:,}, {occ_total} qualifying)", occ_hi)
-        print_table(f"TOP {TOP_K} LOWEST FAILURE-RATE OCCUPATIONS (n >= {OCCUPATION_MIN_N:,}, {occ_total} qualifying)", occ_lo)
+        print_table(f"TOP {TOP_K} HIGHEST FAILURE-RATE EMPLOYERS ({yr_label}, n >= {EMPLOYER_MIN_N}, {emp_total} qualifying)", emp_hi, show_ranged=True)
+        print_table(f"TOP {TOP_K} LOWEST FAILURE-RATE EMPLOYERS ({yr_label}, n >= {EMPLOYER_MIN_N}, {emp_total} qualifying)", emp_lo, show_ranged=True)
+        print_table(f"TOP {TOP_K} HIGHEST FAILURE-RATE OCCUPATIONS ({yr_label}, n >= {OCCUPATION_MIN_N:,}, {occ_total} qualifying)", occ_hi)
+        print_table(f"TOP {TOP_K} LOWEST FAILURE-RATE OCCUPATIONS ({yr_label}, n >= {OCCUPATION_MIN_N:,}, {occ_total} qualifying)", occ_lo)
 
         plot_two_panel_barh(
             highest=emp_hi,
             lowest=emp_lo,
             overall_pct=overall_pct,
-            suptitle=f"H-1B Prevailing Wage Failure Rates by Employer (FY 2026 Individual Cohort, n >= {EMPLOYER_MIN_N})",
+            suptitle=f"H-1B Prevailing Wage Failure Rates by Employer ({yr_label} Individual Cohort, n >= {EMPLOYER_MIN_N})",
             left_title=f"Highest Failure Rates (Top {TOP_K} of {emp_total} Employers)",
             right_title=f"Lowest Failure Rates (Bottom {TOP_K} of {emp_total} Employers)",
             footnote=(
-                "Source: DOL FY 2026 Certified H-1B LCAs (360,301 clean individual workers; case-insensitive employer grouping) & OFLC 2026–27 Wage Tables.\n"
-                "Model: +1 wage-level shift + 3%/yr inflation vs. 3%/yr merit raises, evaluated conservatively at WAGE_TO. "
+                f"Source: DOL {yr_label} Certified H-1B LCAs (clean individual workers; case-insensitive employer grouping) & OFLC 2026–27 Wage Tables.\n"
+                "Model: +1 wage-level shift + 3%/yr merit raises, evaluated conservatively at WAGE_TO. "
                 "* >=80% of employer's LCAs list a salary range (wide ranges can lower WAGE_TO failure rates)."
             ),
             out_path=CHART_DIR / "04_employer_failure_rates.png",
@@ -318,12 +333,12 @@ def main() -> None:
             highest=occ_hi,
             lowest=occ_lo,
             overall_pct=overall_pct,
-            suptitle=f"H-1B Prevailing Wage Failure Rates by Occupation (FY 2026 Individual Cohort, n >= {OCCUPATION_MIN_N:,})",
+            suptitle=f"H-1B Prevailing Wage Failure Rates by Occupation ({yr_label} Individual Cohort, n >= {OCCUPATION_MIN_N:,})",
             left_title=f"Highest Failure Rates (Top {TOP_K} of {occ_total})",
             right_title=f"Lowest Failure Rates (Bottom {TOP_K} of {occ_total})",
             footnote=(
-                "Source: DOL FY 2026 Certified H-1B LCAs (360,301 clean individual workers; grouped by SOC code & title) & OFLC 2026–27 Wage Tables.\n"
-                "Model: +1 wage-level shift + 3%/yr inflation vs. 3%/yr merit raises, evaluated conservatively at WAGE_TO (fallback WAGE_FROM)."
+                f"Source: DOL {yr_label} Certified H-1B LCAs (clean individual workers; grouped by SOC code & title) & OFLC 2026–27 Wage Tables.\n"
+                "Model: +1 wage-level shift + 3%/yr merit raises, evaluated conservatively at WAGE_TO (fallback WAGE_FROM)."
             ),
             out_path=CHART_DIR / "05_occupation_failure_rates.png",
             mark_ranged=False,

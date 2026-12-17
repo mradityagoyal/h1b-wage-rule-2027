@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import sqlite3
 from pathlib import Path
 
@@ -35,6 +36,11 @@ def weighted_median(pairs: list[tuple[float, int]]) -> float:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Analyze H-1B LCA failure rates across 6 target U.S. metro areas.")
+    parser.add_argument("--year", type=int, default=2026, choices=[2024, 2025, 2026])
+    args = parser.parse_args()
+    fy = args.year
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
@@ -48,7 +54,7 @@ def main() -> None:
             print(f"  {r['area_code']} -> {r['area_name']}")
 
         print("\n" + "=" * 114)
-        print("TARGET METRO ANALYSIS — FY 2026 CERTIFIED H-1B (EVALUATED ON PRIMARY WORKSITE METRO, +1 LEVEL SHIFT, WAGE_TO)")
+        print(f"TARGET METRO ANALYSIS — FY {fy} CERTIFIED H-1B (EVALUATED ON PRIMARY WORKSITE METRO, +1 LEVEL SHIFT, WAGE_TO)")
         print("=" * 114)
         print(
             f"{'Metro Area':37s} | {'Eval Wkrs':>9s} | {'Fail Wkrs':>9s} | {'Fail %':>7s} | "
@@ -70,7 +76,7 @@ def main() -> None:
                 FROM lca_evaluation e
                 JOIN lca_cases c ON c.case_number = e.case_number
                 JOIN lca_worksites pw ON pw.case_number = e.case_number AND pw.is_primary = 1
-                WHERE e.fiscal_year = 2026
+                WHERE e.fiscal_year = {fy}
                   AND e.eval_status = 'evaluated'
                   AND pw.area_code IN ({ph})
                 """,
@@ -87,7 +93,7 @@ def main() -> None:
                 FROM lca_evaluation e
                 JOIN lca_worksites pw ON pw.case_number = e.case_number AND pw.is_primary = 1
                 JOIN lca_worksites w ON w.case_number = e.case_number
-                WHERE e.fiscal_year = 2026
+                WHERE e.fiscal_year = {fy}
                   AND e.eval_status = 'evaluated'
                   AND e.fails_any_worksite = 1
                   AND pw.area_code IN ({ph})
@@ -125,7 +131,7 @@ def main() -> None:
                     SUM(CASE WHEN e.eval_status = 'excluded_non_oews' THEN e.total_worker_positions ELSE 0 END) AS non_oews_w
                 FROM lca_evaluation e
                 JOIN lca_worksites pw ON pw.case_number = e.case_number AND pw.is_primary = 1
-                WHERE e.fiscal_year = 2026
+                WHERE e.fiscal_year = {fy}
                   AND pw.area_code IN ({ph})
                 """,
                 codes,
