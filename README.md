@@ -216,32 +216,13 @@ python run_pipeline.py --year 2026   # FY 2026 LCA
 python run_pipeline.py --no-download
 ```
 
-### Option B: Download the 6 Official DOL Files Yourself, Then Run
+### Official Public Data Sources
 
-Download the following official public files directly into the `data/` folder:
+All 17 raw DOL files (~1.4 GB total across FY 2024–2026) are fetched directly from official U.S. Department of Labor portals by `run_pipeline.py`:
+- **FY 2024–FY 2026 LCA Disclosure & Worksites Files + FY 2024 PERM Disclosure File:** [DOL OFLC Performance Data](https://www.dol.gov/agencies/eta/foreign-labor/performance)
+- **OFLC 2026–2027 Prevailing Wage Tables (`OFLC_Wages_2026-27.zip`):** [FLAG Wage Data Downloads](https://flag.dol.gov/wage-data/wage-data-downloads)
 
-**1. FY 2026 LCA Disclosure & Worksites Files** ([DOL OFLC Performance Data](https://www.dol.gov/agencies/eta/foreign-labor/performance)):
-
-```bash
-mkdir -p data
-curl -L -o data/LCA_Disclosure_Data_FY2026_Q1.xlsx "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q1.xlsx"
-curl -L -o data/LCA_Disclosure_Data_FY2026_Q2.xlsx "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q2.xlsx"
-curl -L -o data/LCA_Disclosure_Data_FY2026_Q3.xlsx "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q3.xlsx"
-curl -L -o data/LCA_Disclosure_Data_FY2026_Q4.xlsx "https://www.dol.gov/media/LCA_Disclosure_Data_FY2026_Q4.xlsx"
-curl -L -o data/LCA_Worksites_FY2026_Q4.xlsx        "https://www.dol.gov/media/LCA_Worksites_FY2026_Q4.xlsx"
-```
-
-**2. OFLC 2026–2027 Prevailing Wage Tables** ([FLAG Wage Data Downloads](https://flag.dol.gov/wage-data/wage-data-downloads)):
-
-```bash
-curl -L -o data/OFLC_Wages_2026-27.zip "https://flag.dol.gov/sites/default/files/wages/OFLC_Wages_2026-27.zip"
-```
-
-**3. Build the SQLite database & run the analysis:**
-
-```bash
-python run_pipeline.py
-```
+*(If you prefer manual downloads, run `python run_pipeline.py --no-download` to print the exact `curl` commands for any missing files.)*
 
 ---
 
@@ -250,9 +231,9 @@ python run_pipeline.py
 Once `data/lca_analysis.db` is built:
 
 - **Run SQL directly:** Open `data/lca_analysis.db` in `sqlite3`, DB Browser for SQLite, or DBeaver and run any of the ready-to-use queries in **[SQL_QUERIES.md](SQL_QUERIES.md)**.
-- **Run additional Python reports:**
-  - `python analysis/analyze_2029_quartiles.py` — FY 2026 → 2029 4-quartile breakdown & chart (`03`)
-  - `python analysis/employer_occupation_analysis.py` — Highest & lowest failure-rate employers and occupations (`04`, `05`)
+- **Run additional Python reports (most support `--year 2024|2025|2026`):**
+  - `python analysis/analyze_quartiles.py --year 2024` — 4-quartile shortfall breakdown & chart (`2024`, `2025`, or `2026`)
+  - `python analysis/employer_occupation_analysis.py --year 2026` — Highest & lowest failure-rate employers and occupations (`2024`, `2025`, `2026`, or `all`)
 - **Run additional Python reports (all support `--year 2024|2025|2026`):**
   - `python analysis/analyze_quartiles.py --year 2026` — 4-quartile shortfall breakdown & chart (`2024`, `2025`, or `2026`)
   - `python analysis/employer_occupation_analysis.py --year 2026` — Highest & lowest failure-rate employers and occupations (`2024`, `2025`, `2026`, or `all`)
